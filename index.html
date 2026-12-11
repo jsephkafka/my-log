@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>나의 기록</title>
+<meta name="description" content="운동, 독서, 할 일을 주제별로 기록하는 개인 기록 앱">
+<meta name="theme-color" content="#16181d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="나의 기록">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+/* VOICE: 개인 수첩처럼 담백하고 단단하게
+   IDEA: 주제별 색 탭이 붙은 기록 수첩 — 운동은 원판 빨강, 독서는 남색, 할 일은 초록
+   PICTURE: 홈 = 큰 주제 카드 3장(요약 수치), 각 주제 안은 카드 목록 + 하단 탭
+   COLOUR/TYPE: 밝은 회백 바탕, 철 잉크, 주제색 하나씩 / Pretendard
+   LAYOUT: 상단 제목·뒤로가기, 한 열 카드, 하단 탭바(엄지 영역) */
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f3f1,#101114);--card:light-dark(#fff,#1b1d22);--ink:light-dark(#16181d,#eef0f3);
+--mute:light-dark(#6b7079,#9aa0aa);--line:light-dark(#e4e4e0,#2b2e35);--acc:#e3342f;--soft:light-dark(#fde8e7,#3a1a19);
+--up:light-dark(#0a8a4a,#3ed08a);--down:light-dark(#c62828,#ff7b72)}
+body.t-book{--acc:#2f55d4;--soft:light-dark(#e6ecfd,#1a2240)}
+body.t-todo{--acc:#13915a;--soft:light-dark(#e2f5ec,#13301f)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow-x:clip}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(env(safe-area-inset-top) + 12px) 14px 10px;display:flex;align-items:center;gap:6px}
+header h1{font-size:26px;line-height:1.1;margin:0 0 0 4px;font-weight:800;flex:1;letter-spacing:-.02em}
+#back{width:44px;padding:0;font-size:24px;background:none}
+main{padding:0 14px calc(96px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:0 0 12px}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sp{flex:1}
+.mute{color:var(--mute);font-size:14px}
+h2{font-size:19px;margin:0 0 10px;font-weight:700}
+h3{font-size:17px;margin:0;font-weight:700}
+button,input,select,textarea{font:inherit;color:inherit}
+button{border:0;cursor:pointer;border-radius:12px;min-height:44px;padding:0 14px;background:var(--line);font-weight:600}
+button.pri{background:var(--acc);color:#fff}
+button.ghost{background:transparent;color:var(--mute);padding:0 8px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:8px 12px;font-size:16px}
+textarea{min-height:72px;resize:vertical}
+label{font-size:14px;color:var(--mute);display:block;margin:12px 0 6px}
+.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:38px;padding:0 13px;border-radius:999px;background:var(--bg);border:1px solid var(--line);font-weight:500;display:inline-flex;align-items:center;gap:6px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--line);border-radius:12px;padding:3px;gap:3px;margin-bottom:12px}
+.seg button{min-height:38px;background:none;font-size:15px;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink)}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.hint{background:var(--soft);border-radius:12px;padding:10px 12px;font-size:14px;margin-top:10px}
+.empty{text-align:center;padding:28px 10px;color:var(--mute)}
+.stat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.stat div{background:var(--bg);border-radius:12px;padding:10px;text-align:center}
+.stat b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.stat small{color:var(--mute);font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:9px 5px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal;padding-left:0}
+th{color:var(--mute);font-weight:600;font-size:13px}
+.scroll{overflow-x:auto}
+.up{color:var(--up);font-weight:700}.down{color:var(--down);font-weight:700}
+.fig{position:relative;height:200px;margin:8px 0 4px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc);border-radius:6px}
+
+/* 홈 */
+.topic{display:flex;gap:14px;align-items:center;padding:18px;cursor:pointer;width:100%;text-align:left;font-weight:400;min-height:0;border-radius:20px;background:var(--card);border:1px solid var(--line);margin-bottom:12px}
+.topic .ic{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;color:#fff;flex:none}
+.topic .ic svg{width:30px;height:30px}
+.topic b{font-size:20px;display:block}
+.topic .big{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums;text-align:right;line-height:1}
+.topic .big small{display:block;font-size:12px;font-weight:500;color:var(--mute);margin-top:4px}
+.soon{border-style:dashed;cursor:default;opacity:.7}
+
+/* 운동 */
+.sets{display:grid;grid-template-columns:2.2em minmax(0,1fr) minmax(0,1fr) 44px;gap:6px;align-items:center}
+.sets input{text-align:center;padding:8px 4px}
+.sets .n{color:var(--mute);font-size:14px;text-align:center}
+.entry{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
+.plate{width:42px;height:42px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font-weight:800;font-size:13px;box-shadow:inset 0 0 0 5px rgba(255,255,255,.22)}
+.setline{font-variant-numeric:tabular-nums;font-size:15px;margin-top:4px}
+.setline span{display:inline-block;background:var(--bg);border-radius:8px;padding:2px 8px;margin:2px 4px 2px 0;white-space:nowrap}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.cal .h{font-size:13px;color:var(--mute);padding:4px 0}
+.cal button{min-height:52px;padding:4px 0;background:var(--bg);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;font-weight:600;font-variant-numeric:tabular-nums}
+.cal button.o{opacity:.35}
+.cal button.t{outline:2px solid var(--acc);outline-offset:-2px}
+.cal button.sel{background:var(--ink);color:var(--card)}
+.cal .ds{display:flex;gap:2px;flex-wrap:wrap;justify-content:center;max-width:36px}
+.cal .ds i{width:7px;height:7px;border-radius:50%}
+
+/* 독서 */
+.book{display:flex;gap:14px;cursor:pointer}
+.spine{width:46px;height:64px;border-radius:4px 8px 8px 4px;flex:none;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:flex-end;padding:5px;line-height:1.1;overflow:hidden;box-shadow:inset 5px 0 0 rgba(0,0,0,.18)}
+.stars{color:#f2b705;letter-spacing:1px}
+.starpick button{min-height:44px;width:44px;padding:0;font-size:24px;background:none;color:var(--line)}
+.starpick button.on{color:#f2b705}
+.logi{border-top:1px solid var(--line);padding:10px 0}
+.logi:first-child{border-top:0}
+.mbars{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;align-items:end;height:120px;margin-top:10px}
+.mbars div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:var(--mute);gap:3px}
+.mbars i{display:block;width:100%;background:var(--acc);border-radius:4px 4px 0 0;min-height:2px}
+
+/* 할 일 */
+.add{display:flex;gap:8px}
+.add input{flex:1}
+.todo{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line)}
+.todo:first-of-type{border-top:0}
+.ck{width:44px;height:44px;padding:0;background:none;display:grid;place-items:center;flex:none}
+.ck span{width:24px;height:24px;border-radius:50%;border:2px solid var(--mute);display:grid;place-items:center;color:#fff;font-size:14px}
+.ck[aria-checked=true] span{background:var(--acc);border-color:var(--acc)}
+.todo .tx{flex:1;cursor:pointer;padding:6px 0}
+.todo.done .tx b{text-decoration:line-through;color:var(--mute);font-weight:500}
+.todo .tx b{font-weight:600;display:block;overflow-wrap:anywhere}
+.due{font-size:13px;color:var(--mute)}.due.late{color:var(--down);font-weight:600}
+.grp{font-size:14px;font-weight:700;color:var(--mute);margin:4px 0 2px}
+
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding-bottom:env(safe-area-inset-bottom)}
+nav button{background:none;border-radius:0;min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;color:var(--mute);font-weight:600}
+nav button svg{width:24px;height:24px}
+nav button[aria-current=page]{color:var(--acc)}
+dialog{border:0;border-radius:20px 20px 0 0;padding:0;width:100%;max-width:640px;margin:auto auto 0;background:var(--card);color:var(--ink);max-height:92vh}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog form{padding:18px 16px calc(18px + env(safe-area-inset-bottom));overflow:auto;max-height:92vh}
+.toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--card);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;display:flex;gap:12px;align-items:center;width:max-content;max-width:92vw}
+.toast.on{opacity:1;pointer-events:auto}
+.toast button{min-height:32px;background:none;color:#ff8a80;padding:0 4px}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><button id="back" aria-label="홈으로" hidden>‹</button><h1 id="ttl">나의 기록</h1><button class="ghost" id="hdrBtn" hidden></button><input type="date" id="dateIn" hidden></header>
+<main>
+  <section id="v-home"></section>
+  <section id="v-backup" hidden></section>
+  <section id="v-w-log" hidden></section>
+  <section id="v-w-cal" hidden></section>
+  <section id="v-w-grow" hidden></section>
+  <section id="v-b-list" hidden></section>
+  <section id="v-b-stats" hidden></section>
+  <section id="v-t-list" hidden></section>
+</main>
+<nav id="nav" hidden></nav>
+
+<!-- 운동 입력 -->
+<dialog id="wDlg"><form id="wFrm" method="dialog">
+  <div class="row"><h2 id="wTitle" class="sp" style="margin:0">운동 추가</h2><button type="button" class="ghost" data-close>닫기</button></div>
+  <label>부위</label><div class="chips" id="wPart"></div>
+  <label>기구</label><div class="chips" id="wEq"></div>
+  <label for="wName">운동 이름</label>
+  <input id="wName" list="wNames" placeholder="예: 벤치프레스" autocomplete="off">
+  <datalist id="wNames"></datalist>
+  <div id="wHint"></div>
+  <label>세트 (무게 kg × 횟수)</label>
+  <div class="sets" id="wSets"></div>
+  <div class="row" style="margin-top:8px"><button type="button" id="wAddSet">+ 세트 추가</button><span class="mute">마지막 세트를 복사해요</span></div>
+  <label for="wMemo">메모</label><input id="wMemo" placeholder="자세, 컨디션 등 (선택)">
+  <div class="row" style="margin-top:16px"><button type="button" class="ghost" id="wDel" hidden>삭제</button><span class="sp"></span><button class="pri" type="submit" style="min-width:120px">저장</button></div>
+</form></dialog>
+
+<!-- 책 입력 -->
+<dialog id="bDlg"><form id="bFrm" method="dialog">
+  <div class="row"><h2 id="bTitle" class="sp" style="margin:0">책 추가</h2><button type="button" class="ghost" data-close>닫기</button></div>
+  <label for="bName">제목</label><input id="bName" autocomplete="off" placeholder="책 제목">
+  <div class="g2"><div><label for="bAuthor">지은이</label><input id="bAuthor" autocomplete="off"></div><div><label for="bPages">전체 쪽수</label><input id="bPages" inputmode="numeric" placeholder="예: 320"></div></div>
+  <label>상태</label><div class="seg" id="bStatus" style="margin:0"></div>
+  <div class="g2"><div><label for="bStart">읽기 시작</label><input type="date" id="bStart"></div><div><label for="bEnd">다 읽은 날</label><input type="date" id="bEnd"></div></div>
+  <label>별점</label><div class="starpick row" id="bStars" style="gap:0"></div>
+  <label for="bNote">한 줄 평</label><input id="bNote" placeholder="(선택)">
+  <div class="row" style="margin-top:16px"><button type="button" class="ghost" id="bDel" hidden>삭제</button><span class="sp"></span><button class="pri" type="submit" style="min-width:120px">저장</button></div>
+</form></dialog>
+
+<!-- 책 상세 / 읽은 기록 -->
+<dialog id="rDlg"><form id="rFrm" method="dialog">
+  <div class="row"><h2 id="rTitle" class="sp" style="margin:0"></h2><button type="button" class="ghost" data-close>닫기</button></div>
+  <div id="rInfo"></div>
+  <div class="card" style="margin:14px 0 0;background:var(--bg)">
+    <h3>읽은 곳 기록</h3>
+    <div class="g2"><div><label for="rDate">날짜</label><input type="date" id="rDate"></div><div><label for="rPage">몇 쪽까지</label><input id="rPage" inputmode="numeric"></div></div>
+    <label for="rMemo">메모 · 기억하고 싶은 문장</label><textarea id="rMemo" placeholder="(선택)"></textarea>
+    <button class="pri" type="submit" style="width:100%;margin-top:10px">기록 추가</button>
+  </div>
+  <div id="rLogs" style="margin-top:12px"></div>
+  <div class="row" style="margin-top:10px"><button type="button" id="rEdit">책 정보 수정</button></div>
+</form></dialog>
+
+<!-- 할 일 수정 -->
+<dialog id="tDlg"><form id="tFrm" method="dialog">
+  <div class="row"><h2 class="sp" style="margin:0">할 일 수정</h2><button type="button" class="ghost" data-close>닫기</button></div>
+  <label for="tText">내용</label><input id="tText" autocomplete="off">
+  <label for="tDue">기한</label><input type="date" id="tDue">
+  <label for="tMemo">메모</label><textarea id="tMemo" placeholder="(선택)"></textarea>
+  <div class="row" style="margin-top:16px"><button type="button" class="ghost" id="tDel">삭제</button><span class="sp"></span><button class="pri" type="submit" style="min-width:120px">저장</button></div>
+</form></dialog>
+
+<div class="toast" id="toast" role="status"><span id="tMsg"></span><button id="tUndo" hidden>되돌리기</button></div>
+
+<script>
+{
+/* ================= 공통 ================= */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const WD='일월화수목금토';
+const nice=s=>{const d=parse(s);return (d.getMonth()+1)+'월 '+d.getDate()+'일 ('+WD[d.getDay()]+')'};
+const short=s=>{const d=parse(s);return (d.getMonth()+1)+'/'+d.getDate()};
+const fmt=n=>(Math.round(n*10)/10).toLocaleString('ko-KR');
+const today=()=>ymd(new Date());
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const ICON={
+ workout:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h2M19 12h2M7 7v10M17 7v10M9 9v6M15 9v6M9 12h6"/></svg>',
+ book:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M9 7h6"/></svg>',
+ todo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 7 2 2 4-4M4 17l2 2 4-4M14 7h6M14 17h6"/></svg>',
+ cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+ grow:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M5 16l5-5 4 3 6-7"/><path d="M15 7h5v5"/></svg>',
+ shelf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4v16M9 4v16M14 6l4 14M3 20h18"/></svg>',
+ save:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>'
+};
+// 저장소: 주제마다 키 하나 (운동은 예전 키 그대로)
+const KEYS={workout:'gymlog.v1',book:'mylog.book.v1',todo:'mylog.todo.v1'};
+const load=(k,def)=>{try{const r=localStorage.getItem(k);const v=r?JSON.parse(r):null;return v&&typeof v==='object'?v:def}catch(e){return def}};
+const S={workout:load(KEYS.workout,{entries:[]}),book:load(KEYS.book,{books:[]}),todo:load(KEYS.todo,{items:[]})};
+if(!Array.isArray(S.workout.entries))S.workout={entries:[]};
+if(!Array.isArray(S.book.books))S.book={books:[]};
+if(!Array.isArray(S.todo.items))S.todo={items:[]};
+const save=t=>{try{localStorage.setItem(KEYS[t],JSON.stringify(S[t]))}catch(e){toast('저장하지 못했어요. 백업을 해 두세요.')}};
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+
+let tT;function toast(msg,undo){$('#tMsg').textContent=msg;const u=$('#tUndo');u.hidden=!undo;u.onclick=()=>{undo&&undo();$('#toast').classList.remove('on')};$('#toast').classList.add('on');clearTimeout(tT);tT=setTimeout(()=>$('#toast').classList.remove('on'),undo?5000:2200)}
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+
+/* ================= 화면 이동 ================= */
+const TOPICS={
+ workout:{name:'운동',color:'#e3342f',tabs:[['w-log','기록','workout'],['w-cal','달력','cal'],['w-grow','성장','grow']]},
+ book:{name:'독서',color:'#2f55d4',tabs:[['b-list','서재','shelf'],['b-stats','통계','grow']]},
+ todo:{name:'할 일',color:'#13915a',tabs:[['t-list','할 일','todo']]}
+};
+const ROUTES=['home','backup','w-log','w-cal','w-grow','b-list','b-stats','t-list'];
+const topicOf=v=>v[0]==='w'&&v[1]==='-'?'workout':v[0]==='b'&&v[1]==='-'?'book':v[0]==='t'&&v[1]==='-'?'todo':null;
+let view='home';
+function render(){
+  const tp=topicOf(view);
+  document.body.className=tp?'t-'+tp:'';
+  for(const r of ROUTES)$('#v-'+r).hidden=r!==view;
+  $('#back').hidden=view==='home';
+  $('#hdrBtn').hidden=true;
+  const nav=$('#nav');
+  if(tp&&TOPICS[tp].tabs.length>1){nav.hidden=false;nav.innerHTML=TOPICS[tp].tabs.map(([v,l,ic])=>`<button data-v="${v}" ${v===view?'aria-current="page"':''}>${ICON[ic]}${l}</button>`).join('')}
+  else nav.hidden=true;
+  ({home:rHome,backup:rBackup,'w-log':rWLog,'w-cal':rWCal,'w-grow':rWGrow,'b-list':rBList,'b-stats':rBStats,'t-list':rTList})[view]();
+}
+const go=v=>{view=v;const h='#'+v;if(location.hash!==h){v==='home'?history.replaceState(null,'',location.pathname):history.pushState(null,'',h)}render();scrollTo(0,0)};
+window.addEventListener('popstate',()=>{const h=location.hash.slice(1);view=ROUTES.includes(h)?h:'home';render()});
+$('#nav').onclick=ev=>{const b=ev.target.closest('button');if(b)go(b.dataset.v)};
+$('#back').onclick=()=>go('home');
+
+/* ================= 홈 ================= */
+function rHome(){
+  $('#ttl').textContent='나의 기록';
+  const mk=today().slice(0,7);
+  const wDays=new Set(S.workout.entries.filter(e=>e.date.startsWith(mk)).map(e=>e.date)).size;
+  const reading=S.book.books.filter(b=>b.status==='reading').length;
+  const yDone=S.book.books.filter(b=>b.status==='done'&&(b.end||'').startsWith(today().slice(0,4))).length;
+  const open=S.todo.items.filter(t=>!t.done);
+  const dueToday=open.filter(t=>t.due&&t.due<=today()).length;
+  const lastW=[...S.workout.entries].sort((a,b)=>a.date<b.date?1:-1)[0];
+  const card=(id,sub,num,numLbl)=>`<button class="topic" data-go="${id}"><span class="ic" style="background:${TOPICS[id].color}">${ICON[id]}</span><span class="sp"><b>${TOPICS[id].name}</b><span class="mute">${sub}</span></span><span class="big">${num}<small>${numLbl}</small></span></button>`;
+  $('#v-home').innerHTML=
+   card('workout',lastW?'마지막 운동 '+esc(short(lastW.date))+' · '+esc(lastW.part):'첫 운동을 기록해 보세요',wDays,'이번 달 운동일')+
+   card('book',reading?`읽는 중 ${reading}권`:'읽고 있는 책을 추가해 보세요',yDone,'올해 완독')+
+   card('todo',dueToday?`오늘까지 ${dueToday}개`:open.length?'오늘 마감은 없어요':'할 일을 적어 보세요',open.length,'남은 할 일')+
+   `<button class="topic soon" disabled aria-disabled="true"><span class="ic" style="background:var(--line);color:var(--mute)">+</span><span class="sp"><b style="font-size:17px">새 주제</b><span class="mute">필요한 기록 주제가 생기면 여기에 추가돼요</span></span></button>
+   <button class="topic" data-go="backup" style="padding:14px 18px"><span class="sp"><b style="font-size:16px">백업 · 홈 화면에 추가</b><span class="mute">모든 기록을 파일로 저장하고 불러와요</span></span>${ICON.save.replace('<svg','<svg width="24" height="24"')}</button>`;
+}
+$('#v-home').onclick=ev=>{const b=ev.target.closest('[data-go]');if(!b)return;const t=b.dataset.go;go(t==='backup'?'backup':TOPICS[t].tabs[0][0])};
+
+/* ================= 백업 ================= */
+function rBackup(){
+  $('#ttl').textContent='백업';
+  const w=S.workout.entries.length,b=S.book.books.length,t=S.todo.items.length;
+  $('#v-backup').innerHTML=`
+  <div class="card"><h3>기록은 이 휴대폰 안에 저장돼요</h3>
+  <p class="mute">운동 ${w}개 · 책 ${b}권 · 할 일 ${t}개가 저장되어 있어요. 휴대폰을 바꾸거나 브라우저 데이터를 지우면 사라지니, 가끔 백업 파일을 받아 두세요.</p>
+  <div class="row"><button class="pri" id="exp">백업 파일 받기</button><button id="cpy">백업 내용 복사</button></div></div>
+  <div class="card"><h3>백업 불러오기</h3><p class="mute">받아 둔 백업 파일(.json)을 고르면 지금 기록에 합쳐요. 같은 기록은 중복되지 않아요.</p>
+  <input type="file" id="imp" accept=".json,application/json"></div>
+  <div class="card"><h3>홈 화면에 앱으로 추가</h3>
+  <p class="mute" style="margin-bottom:0">아이폰: 사파리에서 공유 버튼 → '홈 화면에 추가'<br>안드로이드: 크롬 메뉴(⋮) → '홈 화면에 추가' 또는 '앱 설치'</p></div>`;
+}
+$('#v-backup').addEventListener('click',async ev=>{
+  const data=JSON.stringify({app:'mylog',v:1,workout:S.workout,book:S.book,todo:S.todo});
+  if(ev.target.id==='exp'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download='나의기록-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+  if(ev.target.id==='cpy'){try{await navigator.clipboard.writeText(data);toast('복사했어요. 메모 앱 등에 붙여 넣어 두세요.')}catch(e){toast('복사하지 못했어요')}}
+});
+$('#v-backup').addEventListener('change',async ev=>{
+  if(ev.target.id!=='imp'||!ev.target.files[0])return;
+  try{const j=JSON.parse(await ev.target.files[0].text());let k=0;
+    const merge=(arr,inc,ok)=>{const ids=new Set(arr.map(x=>x.id));(inc||[]).forEach(x=>{if(x&&x.id&&ok(x)&&!ids.has(x.id)){arr.push(x);k++}})};
+    const wIn=j.workout?j.workout.entries:j.entries; // 예전 운동 전용 백업도 받기
+    merge(S.workout.entries,wIn,e=>e.date&&e.name&&Array.isArray(e.sets));
+    merge(S.book.books,j.book&&j.book.books,b=>b.title);
+    merge(S.todo.items,j.todo&&j.todo.items,t=>t.text);
+    ['workout','book','todo'].forEach(save);render();toast(k+'개 기록을 불러왔어요')}catch(e){toast('백업 파일을 읽지 못했어요')}
+});
+
+/* ================= 운동 ================= */
+const PARTS=[['가슴','#e3342f'],['등','#2f6fe3'],['하체','#f2b705'],['어깨','#20a35a'],['팔','#8a4fd8'],['복근','#ef7d22'],['유산소','#13a3b5'],['전신','#6b7079']];
+const EQS=['바벨','덤벨','머신','케이블','스미스','맨몸','케틀벨','기타'];
+const PRESET=['벤치프레스','인클라인 벤치프레스','덤벨 프레스','체스트 프레스','펙덱 플라이','케이블 크로스오버','딥스','풀업','랫풀다운','바벨 로우','시티드 로우','원암 덤벨 로우','데드리프트','스쿼트','레그 프레스','런지','레그 익스텐션','레그 컬','힙 쓰러스트','카프 레이즈','오버헤드 프레스','숄더 프레스','사이드 레터럴 레이즈','리어 델트 플라이','페이스 풀','바벨 컬','덤벨 컬','해머 컬','케이블 푸시다운','라잉 트라이셉스 익스텐션','크런치','플랭크','행잉 레그 레이즈','러닝머신','사이클'];
+const W=()=>S.workout.entries;
+const pc=p=>(PARTS.find(x=>x[0]===p)||PARTS[7])[1];
+const vol=e=>e.sets.reduce((a,s)=>a+(+s.w||0)*(+s.r||0),0);
+const reps=e=>e.sets.reduce((a,s)=>a+(+s.r||0),0);
+const top=e=>Math.max(0,...e.sets.map(s=>+s.w||0));
+const topReps=e=>Math.max(0,...e.sets.filter(s=>(+s.w||0)===top(e)).map(s=>+s.r||0));
+const e1rm=e=>Math.max(0,...e.sets.map(s=>(+s.w||0)*(1+(+s.r||0)/30)));
+const byDate=(a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.ts||0)-(b.ts||0);
+const exNames=()=>{const m=new Map();[...W()].sort(byDate).forEach(e=>m.set(e.name,e));return [...m.values()].reverse()};
+const lastOf=(name,before)=>W().filter(e=>e.name===name&&e.date<before).sort(byDate).pop();
+const setsTxt=e=>e.sets.map(s=>`<span>${s.w===''||s.w==null?'':esc(fmt(+s.w))+'kg × '}${esc(s.r)}회</span>`).join('');
+let day=today(),calM=new Date(),growEx=null,wEdit=null,fPart='가슴',fEq='바벨',fSets=[];
+
+function rWLog(){
+  const list=W().filter(e=>e.date===day).sort(byDate);
+  const isT=day===today();
+  $('#ttl').textContent=isT?'오늘 운동':'운동 기록';
+  const hb=$('#hdrBtn');hb.hidden=false;hb.textContent=isT?'날짜 변경':nice(day).replace(/ \(.\)/,'');
+  const parts=[...new Set(list.map(e=>e.part))];
+  $('#v-w-log').innerHTML=`
+  <div class="card">
+    <h3>${esc(nice(day))}${isT?' · 오늘':''}</h3>
+    <div class="mute">${list.length?`${list.length}개 운동 · ${list.reduce((a,e)=>a+e.sets.length,0)}세트 · 볼륨 ${fmt(list.reduce((a,e)=>a+vol(e),0))}kg`:'아직 기록이 없어요'}</div>
+    ${parts.length?`<div class="chips" style="margin-top:10px">${parts.map(p=>`<span class="chip"><i class="dot" style="background:${pc(p)}"></i>${esc(p)}</span>`).join('')}</div>`:''}
+    <button class="pri" id="wAdd" style="width:100%;margin-top:14px">+ 운동 추가</button>
+  </div>
+  ${list.map(e=>{const prev=lastOf(e.name,e.date);const d=prev?top(e)-top(prev):null;return `
+  <div class="card entry" data-id="${esc(e.id)}" role="button" tabindex="0" aria-label="${esc(e.name)} 수정">
+    <div class="plate" style="background:${pc(e.part)}">${esc(e.part.slice(0,2))}</div>
+    <div class="sp">
+      <div class="row"><h3 class="sp">${esc(e.name)}</h3><span class="mute">${esc(e.eq)}</span></div>
+      <div class="setline">${setsTxt(e)}</div>
+      <div class="mute" style="margin-top:4px">${e.sets.length}세트 · 최고 ${fmt(top(e))}kg${d===null?' · 첫 기록':d>0?` · <span class="up">▲ ${fmt(d)}kg</span>`:d<0?` · <span class="down">▼ ${fmt(-d)}kg</span>`:' · 지난번과 같음'}${e.memo?' · '+esc(e.memo):''}</div>
+    </div></div>`}).join('')}
+  ${!list.length?`<div class="empty">운동을 마치면 부위, 기구, 무게와 횟수를 남겨 보세요.<br>지난 기록이 있으면 함께 보여 드려요.</div>`:''}`;
+}
+$('#hdrBtn').onclick=()=>{const i=$('#dateIn');i.value=day;i.hidden=false;try{i.showPicker()}catch(e){i.focus()}};
+$('#dateIn').onchange=ev=>{if(ev.target.value){day=ev.target.value;calM=parse(day)}ev.target.hidden=true;render()};
+$('#dateIn').onblur=ev=>{ev.target.hidden=true};
+$('#v-w-log').addEventListener('click',ev=>{if(ev.target.id==='wAdd')return wOpen();const c=ev.target.closest('.entry');if(c)wOpen(c.dataset.id)});
+$('#v-w-log').addEventListener('keydown',ev=>{const c=ev.target.closest('.entry');if(c&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();wOpen(c.dataset.id)}});
+
+function chipsHTML(arr,cur,color){return arr.map(x=>{const n=Array.isArray(x)?x[0]:x;return `<button type="button" class="chip" data-v="${esc(n)}" aria-pressed="${n===cur}">${color?`<i class="dot" style="background:${x[1]}"></i>`:''}${esc(n)}</button>`}).join('')}
+function wChips(){$('#wPart').innerHTML=chipsHTML(PARTS,fPart,1);$('#wEq').innerHTML=chipsHTML(EQS,fEq,0)}
+function wSets(){
+  $('#wSets').innerHTML=`<span class="n">세트</span><span class="n">무게(kg)</span><span class="n">횟수</span><span></span>`+fSets.map((s,i)=>`
+  <span class="n">${i+1}</span>
+  <input inputmode="decimal" data-i="${i}" data-k="w" value="${esc(s.w)}" aria-label="${i+1}세트 무게" placeholder="0">
+  <input inputmode="numeric" data-i="${i}" data-k="r" value="${esc(s.r)}" aria-label="${i+1}세트 횟수" placeholder="0">
+  <button type="button" class="ghost" data-del="${i}" aria-label="${i+1}세트 삭제">✕</button>`).join('');
+}
+const wBefore=()=>wEdit?W().find(e=>e.id===wEdit).date:'9999';
+function wHint(){
+  const name=$('#wName').value.trim();const p=name&&lastOf(name,wBefore());
+  $('#wHint').innerHTML=p?`<div class="hint"><b>지난 기록</b> ${esc(nice(p.date))} · ${esc(p.eq)}<div class="setline">${setsTxt(p)}</div><button type="button" id="wCopy" style="margin-top:6px;min-height:36px">이 세트 그대로 불러오기</button></div>`:'';
+}
+function wOpen(id){
+  wEdit=id||null;const e=id&&W().find(x=>x.id===id);const last=exNames()[0];
+  fPart=e?e.part:(last?last.part:'가슴');fEq=e?e.eq:'바벨';
+  fSets=e?e.sets.map(s=>({...s})):[{w:'',r:''},{w:'',r:''},{w:'',r:''}];
+  $('#wName').value=e?e.name:'';$('#wMemo').value=e?e.memo||'':'';
+  $('#wTitle').textContent=e?'운동 수정':'운동 추가';$('#wDel').hidden=!e;
+  $('#wNames').innerHTML=[...new Set([...exNames().map(x=>x.name),...PRESET])].map(n=>`<option value="${esc(n)}">`).join('');
+  wChips();wSets();wHint();$('#wDlg').showModal();
+}
+$('#wPart').onclick=ev=>{const b=ev.target.closest('[data-v]');if(b){fPart=b.dataset.v;wChips()}};
+$('#wEq').onclick=ev=>{const b=ev.target.closest('[data-v]');if(b){fEq=b.dataset.v;wChips()}};
+$('#wSets').oninput=ev=>{const t=ev.target;if(t.dataset.i!=null)fSets[t.dataset.i][t.dataset.k]=t.value.replace(',','.')};
+$('#wSets').onclick=ev=>{const b=ev.target.closest('[data-del]');if(b){fSets.splice(+b.dataset.del,1);if(!fSets.length)fSets.push({w:'',r:''});wSets()}};
+$('#wAddSet').onclick=()=>{const l=fSets[fSets.length-1]||{w:'',r:''};fSets.push({w:l.w,r:l.r});wSets();const ins=$('#wSets').querySelectorAll('input');ins[ins.length-2].focus()};
+$('#wName').oninput=()=>{const n=$('#wName').value.trim();const p=exNames().find(x=>x.name===n);if(p&&!wEdit){fPart=p.part;fEq=p.eq;wChips()}wHint()};
+$('#wHint').onclick=ev=>{if(ev.target.id==='wCopy'){const p=lastOf($('#wName').value.trim(),wBefore());if(p){fSets=p.sets.map(s=>({...s}));wSets()}}};
+$('#wFrm').onsubmit=ev=>{
+  ev.preventDefault();
+  const name=$('#wName').value.trim();
+  const sets=fSets.map(s=>({w:s.w===''?'':+s.w,r:+s.r||0})).filter(s=>s.r>0||(s.w!==''&&s.w>0));
+  if(!name){$('#wName').focus();return toast('운동 이름을 입력해 주세요')}
+  if(!sets.length)return toast('세트를 하나 이상 입력해 주세요');
+  if(sets.some(s=>s.w!==''&&!isFinite(s.w)))return toast('무게는 숫자로 입력해 주세요');
+  const memo=$('#wMemo').value.trim();
+  if(wEdit)Object.assign(W().find(e=>e.id===wEdit),{part:fPart,eq:fEq,name,sets,memo});
+  else W().push({id:uid(),date:day,ts:Date.now(),part:fPart,eq:fEq,name,sets,memo});
+  save('workout');$('#wDlg').close();render();toast(wEdit?'수정했어요':'저장했어요');
+};
+$('#wDel').onclick=()=>{const i=W().findIndex(e=>e.id===wEdit);if(i<0)return;const [g]=W().splice(i,1);save('workout');$('#wDlg').close();render();toast(`'${g.name}' 삭제됨`,()=>{W().push(g);save('workout');render()})};
+
+function rWCal(){
+  $('#ttl').textContent='운동 달력';
+  const y=calM.getFullYear(),m=calM.getMonth();
+  const start=new Date(y,m,1-new Date(y,m,1).getDay());
+  const map={};W().forEach(e=>{(map[e.date]=map[e.date]||new Set()).add(e.part)});
+  let cells='';for(let i=0;i<42;i++){const d=new Date(start.getFullYear(),start.getMonth(),start.getDate()+i);const k=ymd(d);
+    if(i===35&&d.getMonth()!==m)break;
+    const ps=map[k]?[...map[k]]:[];
+    cells+=`<button data-d="${k}" class="${d.getMonth()!==m?'o':''} ${k===today()?'t':''} ${k===day?'sel':''}" aria-label="${esc(nice(k))}${ps.length?' 운동함: '+esc(ps.join(', ')):''}">${d.getDate()}<span class="ds">${ps.map(p=>`<i style="background:${pc(p)}"></i>`).join('')}</span></button>`}
+  const mk=y+'-'+pad(m+1);
+  const days=Object.keys(map).filter(k=>k.startsWith(mk));
+  const ents=W().filter(e=>e.date.startsWith(mk));
+  const cnt={};ents.forEach(e=>cnt[e.part]=(cnt[e.part]||0)+1);
+  const sel=W().filter(e=>e.date===day).sort(byDate);
+  $('#v-w-cal').innerHTML=`
+  <div class="card">
+    <div class="row"><button class="ghost" id="pm" aria-label="이전 달">‹</button><h3 class="sp" style="text-align:center">${y}년 ${m+1}월</h3><button class="ghost" id="nm" aria-label="다음 달">›</button></div>
+    <div class="cal" style="margin-top:8px">${[...WD].map((w,i)=>`<div class="h" style="${i===0?'color:var(--acc)':''}">${w}</div>`).join('')}${cells}</div>
+    <div class="stat"><div><b>${days.length}</b><small>운동한 날</small></div><div><b>${ents.reduce((a,e)=>a+e.sets.length,0)}</b><small>총 세트</small></div><div><b>${fmt(ents.reduce((a,e)=>a+vol(e),0)/1000)}</b><small>볼륨(톤)</small></div></div>
+    ${Object.keys(cnt).length?`<div class="chips" style="margin-top:12px">${PARTS.filter(p=>cnt[p[0]]).map(p=>`<span class="chip"><i class="dot" style="background:${p[1]}"></i>${esc(p[0])} ${cnt[p[0]]}</span>`).join('')}</div>`:''}
+  </div>
+  <div class="card"><div class="row"><h3 class="sp">${esc(nice(day))}</h3><button id="goDay">${sel.length?'기록 보기':'기록하기'}</button></div>
+  ${sel.length?sel.map(e=>`<div class="row" style="margin-top:8px"><i class="dot" style="background:${pc(e.part)}"></i><b>${esc(e.name)}</b><span class="mute">${e.sets.length}세트 · 최고 ${fmt(top(e))}kg</span></div>`).join(''):'<div class="mute" style="margin-top:6px">이 날은 기록이 없어요</div>'}</div>`;
+}
+$('#v-w-cal').addEventListener('click',ev=>{
+  if(ev.target.closest('#pm')){calM=new Date(calM.getFullYear(),calM.getMonth()-1,1);return render()}
+  if(ev.target.closest('#nm')){calM=new Date(calM.getFullYear(),calM.getMonth()+1,1);return render()}
+  if(ev.target.closest('#goDay'))return go('w-log');
+  const b=ev.target.closest('[data-d]');if(b){day=b.dataset.d;render()}
+});
+
+function rWGrow(){
+  $('#ttl').textContent='성장 기록';
+  const ex=exNames();
+  if(!ex.length){$('#v-w-grow').innerHTML=`<div class="card empty">기록이 쌓이면 운동별로 무게와 횟수가 어떻게 늘었는지 보여 드려요.</div>`;return}
+  if(!growEx||!ex.some(e=>e.name===growEx)){const multi=ex.find(x=>new Set(W().filter(e=>e.name===x.name).map(e=>e.date)).size>1);growEx=(multi||ex[0]).name}
+  const dm=new Map();W().filter(e=>e.name===growEx).sort(byDate).forEach(e=>{const d=dm.get(e.date);if(d)d.sets=d.sets.concat(e.sets);else dm.set(e.date,{date:e.date,sets:[...e.sets]})});
+  const rows=[...dm.values()];
+  const dTop=top(rows[rows.length-1])-top(rows[0]);
+  const overview=ex.map(x=>{const h=W().filter(e=>e.name===x.name).sort(byDate);const a=h[0],b=h[h.length-1];return {n:x.name,p:x.part,c:new Set(h.map(e=>e.date)).size,f:top(a),l:top(b),fr:topReps(a),lr:topReps(b)}});
+  const cell=(d,u)=>d>0?`<span class="up">▲${fmt(d)}${u}</span>`:d<0?`<span class="down">▼${fmt(-d)}${u}</span>`:'<span class="mute">–</span>';
+  $('#v-w-grow').innerHTML=`
+  <div class="card">
+    <label for="gSel" style="margin-top:0">운동 선택</label>
+    <select id="gSel">${ex.map(e=>`<option ${e.name===growEx?'selected':''}>${esc(e.name)}</option>`).join('')}</select>
+    <div class="stat"><div><b>${fmt(Math.max(...rows.map(top)))}</b><small>최고 무게 kg</small></div><div><b>${fmt(Math.max(...rows.map(e1rm)))}</b><small>추정 1RM kg</small></div><div><b>${dTop>=0?'+':''}${fmt(dTop)}</b><small>첫 기록 대비 kg</small></div></div>
+    <div class="fig" aria-label="날짜별 최고 무게 그래프"><svg id="chart"></svg></div>
+    <div class="mute" style="font-size:13px"><span style="color:var(--acc)">●</span> 날짜별 최고 무게 &nbsp; ┄ 추정 1RM</div>
+  </div>
+  <div class="card"><h3 style="margin-bottom:6px">${esc(growEx)} 날짜별 요약</h3>
+  <div class="scroll"><table><thead><tr><th>날짜</th><th>최고 무게</th><th>세트</th><th>총 횟수</th><th>볼륨</th><th>변화</th></tr></thead><tbody>
+  ${rows.map((r,i)=>{const p=rows[i-1];const dw=p?top(r)-top(p):0;const dr=p?topReps(r)-topReps(p):0;
+    return `<tr><td>${esc(r.date.slice(2).replace(/-/g,'.'))}</td><td>${fmt(top(r))}kg×${topReps(r)}</td><td>${r.sets.length}</td><td>${reps(r)}</td><td>${fmt(vol(r))}</td><td>${!p?'<span class="mute">첫 기록</span>':dw?cell(dw,'kg'):dr?cell(dr,'회'):cell(vol(r)-vol(p),'')}</td></tr>`}).reverse().join('')}
+  </tbody></table></div></div>
+  <div class="card"><h3 style="margin-bottom:6px">전체 운동 요약</h3>
+  <div class="scroll"><table><thead><tr><th>운동</th><th>횟수</th><th>처음</th><th>최근</th><th>변화</th></tr></thead><tbody>
+  ${overview.map(o=>`<tr data-n="${esc(o.n)}" style="cursor:pointer"><td><i class="dot" style="background:${pc(o.p)}"></i> ${esc(o.n)}</td><td>${o.c}일</td><td>${fmt(o.f)}×${o.fr}</td><td>${fmt(o.l)}×${o.lr}</td><td>${o.l!==o.f?cell(o.l-o.f,'kg'):cell(o.lr-o.fr,'회')}</td></tr>`).join('')}
+  </tbody></table></div><div class="mute" style="font-size:13px;margin-top:8px">처음·최근은 그날 최고 무게 × 그 무게로 한 횟수예요. 무게가 같으면 횟수 변화를 보여 줘요.</div></div>`;
+  drawChart(rows);
+}
+let chartRO=null;
+function drawChart(rows){
+  const s=$('#chart');if(!s)return;
+  const draw=()=>{const Wd=s.clientWidth,H=s.clientHeight;if(!Wd)return;
+    const L=40,R=12,T=14,B=26;const ys=rows.flatMap(r=>[top(r),e1rm(r)]);
+    let mn=Math.min(...ys),mx=Math.max(...ys);if(mx===mn){mx+=5;mn=Math.max(0,mn-5)}const pv=(mx-mn)*.1;mn=Math.max(0,mn-pv);mx+=pv;
+    const t0=parse(rows[0].date).getTime(),t1=parse(rows[rows.length-1].date).getTime();
+    const X=r=>rows.length===1?L+(Wd-L-R)/2:L+(parse(r.date).getTime()-t0)/(t1-t0)*(Wd-L-R);
+    const Y=v=>T+(1-(v-mn)/(mx-mn))*(H-T-B);
+    const line=f=>rows.map((r,i)=>(i?'L':'M')+X(r).toFixed(1)+' '+Y(f(r)).toFixed(1)).join('');
+    const xl=rows.length===1?[rows[0]]:[rows[0],rows[rows.length-1]];
+    s.innerHTML=[0,1,2,3].map(i=>mn+(mx-mn)*i/3).map(v=>`<line x1="${L}" x2="${Wd-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${Math.round(v)}</text>`).join('')
+      +`<path d="${line(e1rm)}" fill="none" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="4 4"/>`
+      +`<path d="${line(top)}" fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-linejoin="round"/>`
+      +rows.map(r=>`<circle cx="${X(r)}" cy="${Y(top(r))}" r="4" fill="var(--acc)"><title>${esc(r.date)} ${fmt(top(r))}kg</title></circle>`).join('')
+      +xl.map((r,i)=>`<text x="${X(r)}" y="${H-6}" font-size="12" fill="var(--mute)" text-anchor="${rows.length===1?'middle':i?'end':'start'}">${short(r.date)}</text>`).join('');
+  };
+  if(chartRO)chartRO.disconnect();chartRO=new ResizeObserver(draw);chartRO.observe(s);draw();
+}
+$('#v-w-grow').addEventListener('change',ev=>{if(ev.target.id==='gSel'){growEx=ev.target.value;render()}});
+$('#v-w-grow').addEventListener('click',ev=>{const r=ev.target.closest('tr[data-n]');if(r){growEx=r.dataset.n;render();scrollTo({top:0,behavior:'smooth'})}});
+
+/* ================= 독서 ================= */
+const B=()=>S.book.books;
+const ST=[['reading','읽는 중'],['done','다 읽음'],['want','읽고 싶은']];
+const SPINE=['#2f55d4','#1f3a8a','#7c3aed','#0e7490','#b45309','#be123c','#15803d','#334155'];
+const spineC=b=>SPINE[[...b.title].reduce((a,c)=>a+c.charCodeAt(0),0)%SPINE.length];
+const curPage=b=>Math.max(0,...(b.logs||[]).map(l=>+l.page||0));
+const pct=b=>b.status==='done'?100:b.pages?Math.min(100,Math.round(curPage(b)/b.pages*100)):0;
+const starsTxt=n=>n?'★'.repeat(n)+'☆'.repeat(5-n):'';
+let bFilter='reading',bEdit=null,bStat='reading',bStar=0,rBook=null;
+function rBList(){
+  $('#ttl').textContent='서재';
+  const cnt=Object.fromEntries(ST.map(([k])=>[k,B().filter(b=>b.status===k).length]));
+  const list=B().filter(b=>b.status===bFilter).sort((a,b)=>bFilter==='done'?(b.end||'').localeCompare(a.end||''):(b.ts||0)-(a.ts||0));
+  $('#v-b-list').innerHTML=`
+  <div class="seg" id="bSeg">${ST.map(([k,l])=>`<button data-f="${k}" aria-pressed="${k===bFilter}">${l} ${cnt[k]}</button>`).join('')}</div>
+  <button class="pri" id="bAdd" style="width:100%;margin-bottom:12px">+ 책 추가</button>
+  ${list.map(b=>`<div class="card book" data-id="${esc(b.id)}" role="button" tabindex="0">
+    <div class="spine" style="background:${spineC(b)}">${esc(b.title.slice(0,6))}</div>
+    <div class="sp"><h3>${esc(b.title)}</h3><div class="mute">${esc(b.author||'')}${b.pages?(b.author?' · ':'')+b.pages+'쪽':''}</div>
+    ${b.status==='reading'?`<div class="row" style="margin-top:8px;flex-wrap:nowrap"><div class="bar sp"><i style="width:${pct(b)}%"></i></div><span class="mute" style="white-space:nowrap">${curPage(b)}${b.pages?'/'+b.pages:''}쪽 ${b.pages?pct(b)+'%':''}</span></div>`:''}
+    ${b.status==='done'?`<div class="mute" style="margin-top:4px"><span class="stars">${starsTxt(b.rating)}</span> ${b.end?esc(short(b.end))+' 완독':''}${b.note?' · '+esc(b.note):''}</div>`:''}
+    </div></div>`).join('')}
+  ${!list.length?`<div class="empty">${bFilter==='reading'?'읽고 있는 책을 추가하고, 읽을 때마다 몇 쪽까지 읽었는지 남겨 보세요.':bFilter==='done'?'다 읽은 책이 여기에 모여요.':'읽고 싶은 책을 적어 두세요.'}</div>`:''}`;
+}
+$('#v-b-list').addEventListener('click',ev=>{
+  const f=ev.target.closest('[data-f]');if(f){bFilter=f.dataset.f;return render()}
+  if(ev.target.id==='bAdd')return bOpen();
+  const c=ev.target.closest('.book');if(c)rOpen(c.dataset.id);
+});
+$('#v-b-list').addEventListener('keydown',ev=>{const c=ev.target.closest('.book');if(c&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();rOpen(c.dataset.id)}});
+function bDraw(){
+  $('#bStatus').innerHTML=ST.map(([k,l])=>`<button type="button" data-s="${k}" aria-pressed="${k===bStat}">${l}</button>`).join('');
+  $('#bStars').innerHTML=[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" class="${n<=bStar?'on':''}" aria-label="별 ${n}개">★</button>`).join('');
+}
+function bOpen(id){
+  bEdit=id||null;const b=id&&B().find(x=>x.id===id);
+  $('#bTitle').textContent=b?'책 정보 수정':'책 추가';$('#bDel').hidden=!b;
+  $('#bName').value=b?b.title:'';$('#bAuthor').value=b?b.author||'':'';$('#bPages').value=b&&b.pages?b.pages:'';
+  $('#bStart').value=b?b.start||'':today();$('#bEnd').value=b?b.end||'':'';$('#bNote').value=b?b.note||'':'';
+  bStat=b?b.status:(bFilter==='want'?'want':'reading');bStar=b?b.rating||0:0;bDraw();$('#bDlg').showModal();
+}
+$('#bStatus').onclick=ev=>{const b=ev.target.closest('[data-s]');if(b){bStat=b.dataset.s;if(bStat==='done'&&!$('#bEnd').value)$('#bEnd').value=today();bDraw()}};
+$('#bStars').onclick=ev=>{const b=ev.target.closest('[data-n]');if(b){bStar=+b.dataset.n===bStar?0:+b.dataset.n;bDraw()}};
+$('#bFrm').onsubmit=ev=>{
+  ev.preventDefault();const title=$('#bName').value.trim();if(!title){$('#bName').focus();return toast('제목을 입력해 주세요')}
+  const d={title,author:$('#bAuthor').value.trim(),pages:parseInt($('#bPages').value)||0,status:bStat,start:$('#bStart').value,end:bStat==='done'?$('#bEnd').value||today():$('#bEnd').value,rating:bStar,note:$('#bNote').value.trim()};
+  if(bEdit)Object.assign(B().find(x=>x.id===bEdit),d);else B().push({id:uid(),ts:Date.now(),logs:[],...d});
+  save('book');$('#bDlg').close();bFilter=bStat;render();if(bEdit&&rBook===bEdit&&$('#rDlg').open)rDraw();toast('저장했어요');
+};
+$('#bDel').onclick=()=>{const i=B().findIndex(x=>x.id===bEdit);if(i<0)return;const [g]=B().splice(i,1);save('book');$('#bDlg').close();$('#rDlg').close();render();toast(`'${g.title}' 삭제됨`,()=>{B().push(g);save('book');render()})};
+function rOpen(id){rBook=id;$('#rDate').value=today();$('#rPage').value='';$('#rMemo').value='';rDraw();$('#rDlg').showModal()}
+function rDraw(){
+  const b=B().find(x=>x.id===rBook);if(!b)return;
+  $('#rTitle').textContent=b.title;
+  const logs=[...(b.logs||[])].sort((a,c)=>a.date<c.date?1:a.date>c.date?-1:(c.ts||0)-(a.ts||0));
+  $('#rInfo').innerHTML=`<div class="mute">${esc(b.author||'')}${b.pages?' · '+b.pages+'쪽':''} · ${esc(ST.find(s=>s[0]===b.status)[1])}${b.start?' · '+esc(short(b.start))+' 시작':''}${b.end?' · '+esc(short(b.end))+' 완독':''}</div>
+   ${b.pages?`<div class="row" style="margin-top:10px;flex-wrap:nowrap"><div class="bar sp"><i style="width:${pct(b)}%"></i></div><b>${pct(b)}%</b></div>`:''}
+   ${b.rating||b.note?`<div style="margin-top:6px"><span class="stars">${starsTxt(b.rating)}</span> ${esc(b.note||'')}</div>`:''}`;
+  $('#rPage').placeholder=curPage(b)?'지난번 '+curPage(b)+'쪽':'예: 45';
+  $('#rLogs').innerHTML=logs.length?`<h3 style="margin-bottom:4px">읽은 기록 ${logs.length}</h3>`+logs.map(l=>`<div class="logi"><div class="row"><b class="sp">${esc(nice(l.date))}</b>${l.page?`<span class="mute">${esc(l.page)}쪽까지</span>`:''}<button type="button" class="ghost" data-rl="${esc(l.id)}" aria-label="이 기록 삭제" style="min-height:32px">✕</button></div>${l.memo?`<div style="white-space:pre-wrap;margin-top:4px">${esc(l.memo)}</div>`:''}</div>`).join(''):'<div class="mute">아직 읽은 기록이 없어요.</div>';
+}
+$('#rFrm').onsubmit=ev=>{
+  ev.preventDefault();const b=B().find(x=>x.id===rBook);if(!b)return;
+  const page=parseInt($('#rPage').value)||0,memo=$('#rMemo').value.trim();
+  if(!page&&!memo)return toast('쪽수나 메모를 입력해 주세요');
+  (b.logs=b.logs||[]).push({id:uid(),date:$('#rDate').value||today(),ts:Date.now(),page,memo});
+  if(b.status==='want'){b.status='reading';b.start=b.start||$('#rDate').value||today()}
+  let done=false;if(b.pages&&page>=b.pages&&b.status!=='done'){b.status='done';b.end=$('#rDate').value||today();done=true;bFilter='done'}
+  save('book');$('#rPage').value='';$('#rMemo').value='';rDraw();render();toast(done?'완독을 축하해요! 별점을 남겨 보세요':'기록했어요');
+};
+$('#rLogs').onclick=ev=>{const x=ev.target.closest('[data-rl]');if(!x)return;const b=B().find(y=>y.id===rBook);const i=b.logs.findIndex(l=>l.id===x.dataset.rl);if(i<0)return;const [g]=b.logs.splice(i,1);save('book');rDraw();render();toast('기록 삭제됨',()=>{b.logs.push(g);save('book');rDraw();render()})};
+$('#rEdit').onclick=()=>bOpen(rBook);
+
+function rBStats(){
+  $('#ttl').textContent='독서 통계';
+  const y=new Date().getFullYear();
+  const done=B().filter(b=>b.status==='done'&&(b.end||'').startsWith(String(y))).sort((a,b)=>(a.end||'').localeCompare(b.end||''));
+  // 월별 읽은 쪽수: 책마다 기록을 날짜순으로 보고 이전 쪽수와의 차이
+  const pages=Array(12).fill(0),books=Array(12).fill(0),days=new Set();
+  B().forEach(b=>{let prev=0;[...(b.logs||[])].sort((a,c)=>a.date<c.date?-1:a.date>c.date?1:(a.ts||0)-(c.ts||0)).forEach(l=>{const p=+l.page||0;if(l.date.startsWith(String(y))){if(p>prev)pages[parse(l.date).getMonth()]+=p-prev;days.add(l.date)}if(p>prev)prev=p})});
+  done.forEach(b=>books[parse(b.end).getMonth()]++);
+  const mx=Math.max(1,...pages),total=pages.reduce((a,b)=>a+b,0);
+  const avg=done.filter(b=>b.rating).length?done.filter(b=>b.rating).reduce((a,b)=>a+b.rating,0)/done.filter(b=>b.rating).length:0;
+  $('#v-b-stats').innerHTML=`
+  <div class="card"><h3>${y}년 독서</h3>
+    <div class="stat"><div><b>${done.length}</b><small>완독한 책</small></div><div><b>${total.toLocaleString('ko-KR')}</b><small>읽은 쪽수</small></div><div><b>${days.size}</b><small>읽은 날</small></div></div>
+    <h3 style="margin-top:18px;font-size:15px">월별 읽은 쪽수</h3>
+    <div class="mbars">${pages.map((p,i)=>`<div title="${i+1}월 ${p}쪽">${p?`<span>${p}</span>`:''}<i style="height:${p/mx*80}%"></i>${i+1}</div>`).join('')}</div>
+  </div>
+  <div class="card"><h3 style="margin-bottom:6px">올해 다 읽은 책${avg?` · 평균 ★${fmt(avg)}`:''}</h3>
+  ${done.length?`<div class="scroll"><table><thead><tr><th>책</th><th>완독</th><th>걸린 날</th><th>별점</th></tr></thead><tbody>
+  ${done.map(b=>`<tr><td>${esc(b.title)}</td><td>${esc(short(b.end))}</td><td>${b.start?Math.round((parse(b.end)-parse(b.start))/864e5)+1+'일':'–'}</td><td class="stars">${b.rating?'★'+b.rating:''}</td></tr>`).reverse().join('')}</tbody></table></div>`:'<div class="mute">올해 다 읽은 책이 생기면 여기에 쌓여요.</div>'}</div>`;
+}
+
+/* ================= 할 일 ================= */
+const T=()=>S.todo.items;
+let tFilter='open',tEdit=null;
+const dueLbl=d=>{if(!d)return'';const t=today();if(d<t)return`<span class="due late">${esc(short(d))} 지남</span>`;if(d===t)return'<span class="due" style="color:var(--acc);font-weight:600">오늘</span>';const n=Math.round((parse(d)-parse(t))/864e5);return`<span class="due">${n===1?'내일':esc(short(d))+' ('+WD[parse(d).getDay()]+')'}</span>`};
+function rTList(){
+  $('#ttl').textContent='할 일';
+  const t=today(),open=T().filter(x=>!x.done),done=T().filter(x=>x.done).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
+  const row=x=>`<div class="todo ${x.done?'done':''}" data-id="${esc(x.id)}"><button class="ck" role="checkbox" aria-checked="${!!x.done}" aria-label="${esc(x.text)} 완료"><span>${x.done?'✓':''}</span></button><div class="tx" tabindex="0" role="button"><b>${esc(x.text)}</b>${dueLbl(x.done?'':x.due)}${x.memo?` <span class="due">· ${esc(x.memo.split('\n')[0])}</span>`:''}</div></div>`;
+  const grp=(name,arr)=>arr.length?`<div class="card" style="padding:10px 16px"><div class="grp">${name} ${arr.length}</div>${arr.map(row).join('')}</div>`:'';
+  const sortDue=(a,b)=>(a.due||'').localeCompare(b.due||'')||(a.ts||0)-(b.ts||0);
+  let body='';
+  if(tFilter==='open'){
+    body=grp('기한 지남',open.filter(x=>x.due&&x.due<t).sort(sortDue))+grp('오늘',open.filter(x=>x.due===t))+grp('예정',open.filter(x=>x.due>t).sort(sortDue))+grp('기한 없음',open.filter(x=>!x.due).sort((a,b)=>(a.ts||0)-(b.ts||0)));
+    if(!open.length)body=`<div class="empty">${done.length?'할 일을 모두 끝냈어요!':'해야 할 일을 위에 적어 보세요.'}</div>`;
+  }else{
+    body=done.length?`<div class="card" style="padding:10px 16px">${done.map(row).join('')}</div><button id="tClear" style="width:100%">완료한 항목 모두 지우기</button>`:'<div class="empty">완료한 일이 여기에 모여요.</div>';
+  }
+  $('#v-t-list').innerHTML=`
+  <form class="card" id="tAddF" style="padding:12px"><div class="add"><input id="tNew" placeholder="할 일 추가" autocomplete="off" enterkeyhint="done" aria-label="새 할 일"><button class="pri" type="submit" aria-label="추가">추가</button></div>
+  <div class="chips" style="margin-top:8px" id="tDueQ"><span class="mute" style="align-self:center">기한</span>${[['','없음'],[t,'오늘'],[ymd(new Date(Date.now()+864e5)),'내일']].map(([v,l])=>`<button type="button" class="chip" data-due="${v}" aria-pressed="${v===tNewDue}">${l}</button>`).join('')}<input type="date" id="tNewDate" style="width:auto;min-height:38px;padding:4px 10px" value="${![t,ymd(new Date(Date.now()+864e5)),''].includes(tNewDue)?tNewDue:''}" aria-label="기한 날짜 고르기"></div></form>
+  <div class="seg">${[['open','해야 할 일 '+open.length],['done','완료 '+done.length]].map(([k,l])=>`<button data-tf="${k}" aria-pressed="${k===tFilter}">${l}</button>`).join('')}</div>
+  ${body}`;
+}
+let tNewDue='';
+$('#v-t-list').addEventListener('submit',ev=>{
+  if(ev.target.id!=='tAddF')return;ev.preventDefault();const v=$('#tNew').value.trim();if(!v)return;
+  T().push({id:uid(),text:v,due:tNewDue,done:false,ts:Date.now(),memo:''});save('todo');tFilter='open';render();$('#tNew').focus();
+});
+$('#v-t-list').addEventListener('change',ev=>{if(ev.target.id==='tNewDate'){const keep=$('#tNew').value;tNewDue=ev.target.value;render();$('#tNew').value=keep}});
+$('#v-t-list').addEventListener('click',ev=>{
+  const q=ev.target.closest('[data-due]');if(q){const keep=$('#tNew').value;tNewDue=q.dataset.due;render();$('#tNew').value=keep;return}
+  const f=ev.target.closest('[data-tf]');if(f){tFilter=f.dataset.tf;return render()}
+  if(ev.target.id==='tClear'){const gone=T().filter(x=>x.done);S.todo.items=T().filter(x=>!x.done);save('todo');render();return toast(gone.length+'개 지움',()=>{S.todo.items=T().concat(gone);save('todo');render()})}
+  const r=ev.target.closest('.todo');if(!r)return;const x=T().find(y=>y.id===r.dataset.id);
+  if(ev.target.closest('.ck')){x.done=!x.done;x.doneAt=x.done?Date.now():0;save('todo');render();if(x.done)toast('완료!',()=>{x.done=false;x.doneAt=0;save('todo');render()});return}
+  if(ev.target.closest('.tx'))tOpen(x.id);
+});
+$('#v-t-list').addEventListener('keydown',ev=>{const r=ev.target.closest('.tx');if(r&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();tOpen(r.closest('.todo').dataset.id)}});
+function tOpen(id){tEdit=id;const x=T().find(y=>y.id===id);$('#tText').value=x.text;$('#tDue').value=x.due||'';$('#tMemo').value=x.memo||'';$('#tDlg').showModal()}
+$('#tFrm').onsubmit=ev=>{ev.preventDefault();const x=T().find(y=>y.id===tEdit);const v=$('#tText').value.trim();if(!v)return toast('내용을 입력해 주세요');Object.assign(x,{text:v,due:$('#tDue').value,memo:$('#tMemo').value.trim()});save('todo');$('#tDlg').close();render()};
+$('#tDel').onclick=()=>{const i=T().findIndex(y=>y.id===tEdit);if(i<0)return;const [g]=T().splice(i,1);save('todo');$('#tDlg').close();render();toast('삭제됨',()=>{T().push(g);save('todo');render()})};
+
+/* ================= 시작 ================= */
+let lastToday=today();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&today()!==lastToday){if(day===lastToday)day=today();lastToday=today();render()}});
+const h0=location.hash.slice(1);if(ROUTES.includes(h0))view=h0;
+render();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
