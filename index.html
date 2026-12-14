@@ -82,6 +82,14 @@ th{color:var(--mute);font-weight:600;font-size:13px}
 .sets{display:grid;grid-template-columns:2.2em minmax(0,1fr) minmax(0,1fr) 44px;gap:6px;align-items:center}
 .sets input{text-align:center;padding:8px 4px}
 .sets .n{color:var(--mute);font-size:14px;text-align:center}
+.wcell{display:flex;flex-direction:column;align-items:stretch;gap:2px}
+.wcell small{font-size:12px;color:var(--mute);text-align:center;line-height:1.2;min-height:1.2em;font-variant-numeric:tabular-nums}
+.seg.unit{margin:0;width:120px;flex:none}
+.seg.unit button{min-height:32px;font-size:14px;padding:0}
+.setline small{color:var(--mute);font-size:12px;margin-left:2px}
+.wtime{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.wtime b{font-size:17px}
+.wtime .g2{width:100%}
 .entry{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
 .plate{width:42px;height:42px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font-weight:800;font-size:13px;box-shadow:inset 0 0 0 5px rgba(255,255,255,.22)}
 .setline{font-variant-numeric:tabular-nums;font-size:15px;margin-top:4px}
@@ -158,9 +166,10 @@ dialog form{padding:18px 16px calc(18px + env(safe-area-inset-bottom));overflow:
   <input id="wName" list="wNames" placeholder="예: 벤치프레스" autocomplete="off">
   <datalist id="wNames"></datalist>
   <div id="wHint"></div>
-  <label>세트 (무게 kg × 횟수)</label>
+  <div class="row" style="margin-top:14px;margin-bottom:6px"><label class="sp" style="margin:0">세트 (무게 × 횟수)</label><div class="seg unit" id="wUnit" role="group" aria-label="무게 단위"></div></div>
   <div class="sets" id="wSets"></div>
-  <div class="row" style="margin-top:8px"><button type="button" id="wAddSet">+ 세트 추가</button><span class="mute">마지막 세트를 복사해요</span></div>
+  <div class="mute" id="wUnitNote" hidden style="margin-top:6px">파운드로 입력하면 kg으로 바꿔서 저장해요 (1lb = 0.4536kg)</div>
+  <div class="row" style="margin-top:8px"><button type="button" id="wAddSet">+ 세트 추가</button><span class="mute">무게는 복사, 횟수는 비워 둬요</span></div>
   <label for="wMemo">메모</label><input id="wMemo" placeholder="자세, 컨디션 등 (선택)">
   <div class="row" style="margin-top:16px"><button type="button" class="ghost" id="wDel" hidden>삭제</button><span class="sp"></span><button class="pri" type="submit" style="min-width:120px">저장</button></div>
 </form></dialog>
@@ -230,6 +239,7 @@ const KEYS={workout:'gymlog.v1',book:'mylog.book.v1',todo:'mylog.todo.v1'};
 const load=(k,def)=>{try{const r=localStorage.getItem(k);const v=r?JSON.parse(r):null;return v&&typeof v==='object'?v:def}catch(e){return def}};
 const S={workout:load(KEYS.workout,{entries:[]}),book:load(KEYS.book,{books:[]}),todo:load(KEYS.todo,{items:[]})};
 if(!Array.isArray(S.workout.entries))S.workout={entries:[]};
+if(!S.workout.sessions||typeof S.workout.sessions!=='object'||Array.isArray(S.workout.sessions))S.workout.sessions={};
 if(!Array.isArray(S.book.books))S.book={books:[]};
 if(!Array.isArray(S.todo.items))S.todo={items:[]};
 const save=t=>{try{localStorage.setItem(KEYS[t],JSON.stringify(S[t]))}catch(e){toast('저장하지 못했어요. 백업을 해 두세요.')}};
@@ -258,7 +268,7 @@ function render(){
   else nav.hidden=true;
   ({home:rHome,backup:rBackup,'w-log':rWLog,'w-cal':rWCal,'w-grow':rWGrow,'b-list':rBList,'b-stats':rBStats,'t-list':rTList})[view]();
 }
-const go=v=>{view=v;const h='#'+v;if(location.hash!==h){v==='home'?history.replaceState(null,'',location.pathname):history.pushState(null,'',h)}render();scrollTo(0,0)};
+const go=v=>{view=v;tEditOpen=false;const h='#'+v;if(location.hash!==h){v==='home'?history.replaceState(null,'',location.pathname):history.pushState(null,'',h)}render();scrollTo(0,0)};
 window.addEventListener('popstate',()=>{const h=location.hash.slice(1);view=ROUTES.includes(h)?h:'home';render()});
 $('#nav').onclick=ev=>{const b=ev.target.closest('button');if(b)go(b.dataset.v)};
 $('#back').onclick=()=>go('home');
@@ -307,6 +317,7 @@ $('#v-backup').addEventListener('change',async ev=>{
     const merge=(arr,inc,ok)=>{const ids=new Set(arr.map(x=>x.id));(inc||[]).forEach(x=>{if(x&&x.id&&ok(x)&&!ids.has(x.id)){arr.push(x);k++}})};
     const wIn=j.workout?j.workout.entries:j.entries; // 예전 운동 전용 백업도 받기
     merge(S.workout.entries,wIn,e=>e.date&&e.name&&Array.isArray(e.sets));
+    const sIn=j.workout&&j.workout.sessions;if(sIn&&typeof sIn==='object')Object.keys(sIn).forEach(d=>{if(!S.workout.sessions[d]&&sIn[d]&&typeof sIn[d]==='object')S.workout.sessions[d]=sIn[d]});
     merge(S.book.books,j.book&&j.book.books,b=>b.title);
     merge(S.todo.items,j.todo&&j.todo.items,t=>t.text);
     ['workout','book','todo'].forEach(save);render();toast(k+'개 기록을 불러왔어요')}catch(e){toast('백업 파일을 읽지 못했어요')}
@@ -326,8 +337,34 @@ const e1rm=e=>Math.max(0,...e.sets.map(s=>(+s.w||0)*(1+(+s.r||0)/30)));
 const byDate=(a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.ts||0)-(b.ts||0);
 const exNames=()=>{const m=new Map();[...W()].sort(byDate).forEach(e=>m.set(e.name,e));return [...m.values()].reverse()};
 const lastOf=(name,before)=>W().filter(e=>e.name===name&&e.date<before).sort(byDate).pop();
-const setsTxt=e=>e.sets.map(s=>`<span>${s.w===''||s.w==null?'':esc(fmt(+s.w))+'kg × '}${esc(s.r)}회</span>`).join('');
-let day=today(),calM=new Date(),growEx=null,wEdit=null,fPart='가슴',fEq='바벨',fSets=[];
+const setsTxt=e=>e.sets.map(s=>`<span>${s.w===''||s.w==null?'':esc(fmt(+s.w))+'kg'+(s.lb!=null&&s.lb!==''?`<small>(${esc(fmt(+s.lb))}lb)</small>`:'')+' × '}${esc(s.r)}회</span>`).join('');
+const LB=0.45359237;
+const lb2kg=v=>Math.round(v*LB*100)/100;
+const kg2lb=v=>Math.round(v/LB*10)/10;
+let day=today(),calM=new Date(),growEx=null,wEdit=null,fPart='가슴',fEq='바벨',fSets=[],fUnit='kg',tEditOpen=false;
+
+/* 운동 시간: 그날 첫 기록을 저장한 때가 시작, '운동 종료'를 누른 때가 종료 */
+const SES=()=>S.workout.sessions;
+const sameDay=(ts,d)=>ts&&ymd(new Date(ts))===d;
+function sesOf(d){
+  const s=SES()[d]||{};
+  let start=s.start||null;
+  if(!start&&d===today()){const ts=W().filter(e=>e.date===d&&sameDay(e.ts,d)).map(e=>e.ts);if(ts.length)start=Math.min(...ts)}
+  return {start,end:s.end||null};
+}
+const hm=ts=>{const d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const mins=(a,b)=>Math.max(0,Math.round((b-a)/60000));
+const durTxt=m=>m<60?m+'분':m+'분 ('+Math.floor(m/60)+'시간'+(m%60?' '+m%60+'분':'')+')';
+function sesLine(d){const s=sesOf(d);if(!s.start)return '';return s.end?`${hm(s.start)} ~ ${hm(s.end)} · 총 ${mins(s.start,s.end)}분`:`${hm(s.start)} 시작`+(d===today()?` · ${mins(s.start,Date.now())}분째`:'')}
+function wTimeHTML(){
+  const s=sesOf(day),isT=day===today();
+  if(tEditOpen){const v=t=>t?hm(t):'';return `<div class="wtime"><div class="g2"><div><label for="tsStart" style="margin-top:0">시작</label><input type="time" id="tsStart" value="${v(s.start)}"></div><div><label for="tsEnd" style="margin-top:0">종료</label><input type="time" id="tsEnd" value="${v(s.end)}"></div></div><span class="sp"></span><button type="button" class="ghost" id="tsCancel">취소</button><button type="button" class="pri" id="tsSave">시간 저장</button></div>`}
+  if(!s.start)return isT?'':`<div class="wtime"><span class="mute sp">운동 시간 기록 없음</span><button type="button" class="ghost" id="tsEdit">시간 입력</button></div>`;
+  if(s.end)return `<div class="wtime"><span class="sp"><b>${hm(s.start)} ~ ${hm(s.end)}</b> <span class="mute">· 총 ${mins(s.start,s.end)}분</span></span><button type="button" class="ghost" id="tsEdit">시간 수정</button>${isT?'<button type="button" class="ghost" id="tsResume">종료 취소</button>':''}</div>`;
+  if(isT)return `<div class="wtime"><span class="sp"><b>${hm(s.start)} 시작</b> <span class="mute" id="wRun">· ${mins(s.start,Date.now())}분째 운동 중</span></span><button type="button" id="tsEnd2">운동 종료</button></div>`;
+  return `<div class="wtime"><span class="sp"><b>${hm(s.start)} 시작</b> <span class="mute">· 종료 기록 없음</span></span><button type="button" class="ghost" id="tsEdit">시간 입력</button></div>`;
+}
+setInterval(()=>{if(view==='w-log'&&day===today()){const el=$('#wRun'),s=sesOf(day);if(el&&s.start&&!s.end)el.textContent='· '+mins(s.start,Date.now())+'분째 운동 중'}},20000);
 
 function rWLog(){
   const list=W().filter(e=>e.date===day).sort(byDate);
@@ -340,6 +377,7 @@ function rWLog(){
     <h3>${esc(nice(day))}${isT?' · 오늘':''}</h3>
     <div class="mute">${list.length?`${list.length}개 운동 · ${list.reduce((a,e)=>a+e.sets.length,0)}세트 · 볼륨 ${fmt(list.reduce((a,e)=>a+vol(e),0))}kg`:'아직 기록이 없어요'}</div>
     ${parts.length?`<div class="chips" style="margin-top:10px">${parts.map(p=>`<span class="chip"><i class="dot" style="background:${pc(p)}"></i>${esc(p)}</span>`).join('')}</div>`:''}
+    <div id="wTime">${wTimeHTML()}</div>
     <button class="pri" id="wAdd" style="width:100%;margin-top:14px">+ 운동 추가</button>
   </div>
   ${list.map(e=>{const prev=lastOf(e.name,e.date);const d=prev?top(e)-top(prev):null;return `
@@ -350,24 +388,45 @@ function rWLog(){
       <div class="setline">${setsTxt(e)}</div>
       <div class="mute" style="margin-top:4px">${e.sets.length}세트 · 최고 ${fmt(top(e))}kg${d===null?' · 첫 기록':d>0?` · <span class="up">▲ ${fmt(d)}kg</span>`:d<0?` · <span class="down">▼ ${fmt(-d)}kg</span>`:' · 지난번과 같음'}${e.memo?' · '+esc(e.memo):''}</div>
     </div></div>`}).join('')}
-  ${!list.length?`<div class="empty">운동을 마치면 부위, 기구, 무게와 횟수를 남겨 보세요.<br>지난 기록이 있으면 함께 보여 드려요.</div>`:''}`;
+  ${!list.length?`<div class="empty">운동을 마치면 부위, 기구, 무게와 횟수를 남겨 보세요.<br>지난 기록이 있으면 함께 보여 드려요.${isT?'<br>첫 기록을 저장한 때부터 운동 시간을 재요.':''}</div>`:''}`;
 }
 $('#hdrBtn').onclick=()=>{const i=$('#dateIn');i.value=day;i.hidden=false;try{i.showPicker()}catch(e){i.focus()}};
 $('#dateIn').onchange=ev=>{if(ev.target.value){day=ev.target.value;calM=parse(day)}ev.target.hidden=true;render()};
 $('#dateIn').onblur=ev=>{ev.target.hidden=true};
 $('#v-w-log').addEventListener('click',ev=>{if(ev.target.id==='wAdd')return wOpen();const c=ev.target.closest('.entry');if(c)wOpen(c.dataset.id)});
+$('#v-w-log').addEventListener('click',ev=>{
+  const id=ev.target.id;if(!id||!id.startsWith('ts'))return;
+  const d=day,cur=sesOf(d),prev=SES()[d]?{...SES()[d]}:null;
+  const restore=()=>{if(prev)SES()[d]=prev;else delete SES()[d];save('workout');render()};
+  if(id==='tsEnd2'){SES()[d]={start:cur.start,end:Date.now()};save('workout');tEditOpen=false;render();const s=sesOf(d);toast(`운동 종료 · 총 ${durTxt(mins(s.start,s.end))}`,restore)}
+  else if(id==='tsResume'){SES()[d]={start:cur.start,end:null};save('workout');render();toast('운동을 다시 이어서 재요')}
+  else if(id==='tsEdit'){tEditOpen=true;render();$('#tsStart').focus()}
+  else if(id==='tsCancel'){tEditOpen=false;render()}
+  else if(id==='tsSave'){
+    const at=v=>{if(!v)return null;const [h,m]=v.split(':').map(Number);const x=parse(d);x.setHours(h,m,0,0);return x.getTime()};
+    const st=at($('#tsStart').value);let en=at($('#tsEnd').value);
+    if(!st)return toast('시작 시간을 입력해 주세요');
+    if(en&&en<=st)en+=86400000; // 자정을 넘겨 끝난 경우
+    SES()[d]={start:st,end:en};save('workout');tEditOpen=false;render();toast('운동 시간을 저장했어요');
+  }
+});
 $('#v-w-log').addEventListener('keydown',ev=>{const c=ev.target.closest('.entry');if(c&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();wOpen(c.dataset.id)}});
 
 function chipsHTML(arr,cur,color){return arr.map(x=>{const n=Array.isArray(x)?x[0]:x;return `<button type="button" class="chip" data-v="${esc(n)}" aria-pressed="${n===cur}">${color?`<i class="dot" style="background:${x[1]}"></i>`:''}${esc(n)}</button>`}).join('')}
 function wChips(){$('#wPart').innerHTML=chipsHTML(PARTS,fPart,1);$('#wEq').innerHTML=chipsHTML(EQS,fEq,0)}
+const kgNote=v=>fUnit==='lb'&&v!==''&&v!=null&&isFinite(+v)&&+v>0?'= '+fmt(lb2kg(+v))+'kg':'';
+function wUnit(){$('#wUnit').innerHTML=['kg','lb'].map(u=>`<button type="button" data-u="${u}" aria-pressed="${u===fUnit}">${u}</button>`).join('');$('#wUnitNote').hidden=fUnit!=='lb'}
 function wSets(){
-  $('#wSets').innerHTML=`<span class="n">세트</span><span class="n">무게(kg)</span><span class="n">횟수</span><span></span>`+fSets.map((s,i)=>`
+  wUnit();
+  $('#wSets').innerHTML=`<span class="n">세트</span><span class="n">무게(${fUnit})</span><span class="n">횟수</span><span></span>`+fSets.map((s,i)=>`
   <span class="n">${i+1}</span>
-  <input inputmode="decimal" data-i="${i}" data-k="w" value="${esc(s.w)}" aria-label="${i+1}세트 무게" placeholder="0">
+  ${fUnit==='lb'?`<div class="wcell"><input inputmode="decimal" data-i="${i}" data-k="w" value="${esc(s.w)}" aria-label="${i+1}세트 무게(파운드)" placeholder="0"><small data-kg="${i}">${kgNote(s.w)}</small></div>`:`<input inputmode="decimal" data-i="${i}" data-k="w" value="${esc(s.w)}" aria-label="${i+1}세트 무게" placeholder="0">`}
   <input inputmode="numeric" data-i="${i}" data-k="r" value="${esc(s.r)}" aria-label="${i+1}세트 횟수" placeholder="0">
   <button type="button" class="ghost" data-del="${i}" aria-label="${i+1}세트 삭제">✕</button>`).join('');
 }
 const wBefore=()=>wEdit?W().find(e=>e.id===wEdit).date:'9999';
+// 저장된 기록(kg 기준)을 입력 칸 값으로: 파운드로 적은 기록은 적은 파운드 그대로 보여 줌
+const formSets=e=>e.sets.map(s=>e.u==='lb'?{w:s.lb!=null&&s.lb!==''?s.lb:(s.w===''||s.w==null?'':kg2lb(+s.w)),r:s.r}:{w:s.w,r:s.r});
 function wHint(){
   const name=$('#wName').value.trim();const p=name&&lastOf(name,wBefore());
   $('#wHint').innerHTML=p?`<div class="hint"><b>지난 기록</b> ${esc(nice(p.date))} · ${esc(p.eq)}<div class="setline">${setsTxt(p)}</div><button type="button" id="wCopy" style="margin-top:6px;min-height:36px">이 세트 그대로 불러오기</button></div>`:'';
@@ -375,7 +434,8 @@ function wHint(){
 function wOpen(id){
   wEdit=id||null;const e=id&&W().find(x=>x.id===id);const last=exNames()[0];
   fPart=e?e.part:(last?last.part:'가슴');fEq=e?e.eq:'바벨';
-  fSets=e?e.sets.map(s=>({...s})):[{w:'',r:''},{w:'',r:''},{w:'',r:''}];
+  fUnit=e&&e.u==='lb'?'lb':'kg';
+  fSets=e?formSets(e):[{w:'',r:''},{w:'',r:''},{w:'',r:''}];
   $('#wName').value=e?e.name:'';$('#wMemo').value=e?e.memo||'':'';
   $('#wTitle').textContent=e?'운동 수정':'운동 추가';$('#wDel').hidden=!e;
   $('#wNames').innerHTML=[...new Set([...exNames().map(x=>x.name),...PRESET])].map(n=>`<option value="${esc(n)}">`).join('');
@@ -383,21 +443,26 @@ function wOpen(id){
 }
 $('#wPart').onclick=ev=>{const b=ev.target.closest('[data-v]');if(b){fPart=b.dataset.v;wChips()}};
 $('#wEq').onclick=ev=>{const b=ev.target.closest('[data-v]');if(b){fEq=b.dataset.v;wChips()}};
-$('#wSets').oninput=ev=>{const t=ev.target;if(t.dataset.i!=null)fSets[t.dataset.i][t.dataset.k]=t.value.replace(',','.')};
+$('#wSets').oninput=ev=>{const t=ev.target;if(t.dataset.i!=null){fSets[t.dataset.i][t.dataset.k]=t.value.replace(',','.');if(t.dataset.k==='w'){const n=$('#wSets').querySelector(`[data-kg="${t.dataset.i}"]`);if(n)n.textContent=kgNote(fSets[t.dataset.i].w)}}};
+$('#wUnit').onclick=ev=>{const b=ev.target.closest('[data-u]');if(b&&b.dataset.u!==fUnit){fUnit=b.dataset.u;wSets()}};
 $('#wSets').onclick=ev=>{const b=ev.target.closest('[data-del]');if(b){fSets.splice(+b.dataset.del,1);if(!fSets.length)fSets.push({w:'',r:''});wSets()}};
-$('#wAddSet').onclick=()=>{const l=fSets[fSets.length-1]||{w:'',r:''};fSets.push({w:l.w,r:l.r});wSets();const ins=$('#wSets').querySelectorAll('input');ins[ins.length-2].focus()};
-$('#wName').oninput=()=>{const n=$('#wName').value.trim();const p=exNames().find(x=>x.name===n);if(p&&!wEdit){fPart=p.part;fEq=p.eq;wChips()}wHint()};
-$('#wHint').onclick=ev=>{if(ev.target.id==='wCopy'){const p=lastOf($('#wName').value.trim(),wBefore());if(p){fSets=p.sets.map(s=>({...s}));wSets()}}};
+$('#wAddSet').onclick=()=>{const l=fSets[fSets.length-1]||{w:'',r:''};fSets.push({w:l.w,r:''});wSets();const ins=$('#wSets').querySelectorAll('input');ins[ins.length-1].focus()};
+$('#wName').oninput=()=>{const n=$('#wName').value.trim();const p=exNames().find(x=>x.name===n);if(p&&!wEdit){fPart=p.part;fEq=p.eq;wChips();const u=p.u==='lb'?'lb':'kg';if(u!==fUnit&&fSets.every(s=>s.w===''||s.w==null)){fUnit=u;wSets()}}wHint()};
+$('#wHint').onclick=ev=>{if(ev.target.id==='wCopy'){const p=lastOf($('#wName').value.trim(),wBefore());if(p){fUnit=p.u==='lb'?'lb':'kg';fSets=formSets(p);wSets()}}};
 $('#wFrm').onsubmit=ev=>{
   ev.preventDefault();
   const name=$('#wName').value.trim();
-  const sets=fSets.map(s=>({w:s.w===''?'':+s.w,r:+s.r||0})).filter(s=>s.r>0||(s.w!==''&&s.w>0));
+  const lb=fUnit==='lb';
+  const sets=fSets.map(s=>{const raw=s.w===''||s.w==null?'':+s.w;const o={w:raw===''?'':(lb&&isFinite(raw)?lb2kg(raw):raw),r:+s.r||0};if(lb&&raw!=='')o.lb=raw;return o}).filter(s=>s.r>0||(s.w!==''&&s.w>0));
   if(!name){$('#wName').focus();return toast('운동 이름을 입력해 주세요')}
   if(!sets.length)return toast('세트를 하나 이상 입력해 주세요');
   if(sets.some(s=>s.w!==''&&!isFinite(s.w)))return toast('무게는 숫자로 입력해 주세요');
   const memo=$('#wMemo').value.trim();
-  if(wEdit)Object.assign(W().find(e=>e.id===wEdit),{part:fPart,eq:fEq,name,sets,memo});
-  else W().push({id:uid(),date:day,ts:Date.now(),part:fPart,eq:fEq,name,sets,memo});
+  if(wEdit){const t=W().find(e=>e.id===wEdit);Object.assign(t,{part:fPart,eq:fEq,name,sets,memo});if(lb)t.u='lb';else delete t.u}
+  else{
+    if(day===today()&&!(SES()[day]&&SES()[day].start)){const s=sesOf(day);SES()[day]={start:s.start||Date.now(),end:s.end}}
+    W().push({id:uid(),date:day,ts:Date.now(),part:fPart,eq:fEq,name,sets,memo,...(lb?{u:'lb'}:{})});
+  }
   save('workout');$('#wDlg').close();render();toast(wEdit?'수정했어요':'저장했어요');
 };
 $('#wDel').onclick=()=>{const i=W().findIndex(e=>e.id===wEdit);if(i<0)return;const [g]=W().splice(i,1);save('workout');$('#wDlg').close();render();toast(`'${g.name}' 삭제됨`,()=>{W().push(g);save('workout');render()})};
@@ -424,6 +489,7 @@ function rWCal(){
     ${Object.keys(cnt).length?`<div class="chips" style="margin-top:12px">${PARTS.filter(p=>cnt[p[0]]).map(p=>`<span class="chip"><i class="dot" style="background:${p[1]}"></i>${esc(p[0])} ${cnt[p[0]]}</span>`).join('')}</div>`:''}
   </div>
   <div class="card"><div class="row"><h3 class="sp">${esc(nice(day))}</h3><button id="goDay">${sel.length?'기록 보기':'기록하기'}</button></div>
+  ${sel.length&&sesLine(day)?`<div class="mute">${esc(sesLine(day))}</div>`:''}
   ${sel.length?sel.map(e=>`<div class="row" style="margin-top:8px"><i class="dot" style="background:${pc(e.part)}"></i><b>${esc(e.name)}</b><span class="mute">${e.sets.length}세트 · 최고 ${fmt(top(e))}kg</span></div>`).join(''):'<div class="mute" style="margin-top:6px">이 날은 기록이 없어요</div>'}</div>`;
 }
 $('#v-w-cal').addEventListener('click',ev=>{
