@@ -31,6 +31,7 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Pretendar
 header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(env(safe-area-inset-top) + 12px) 14px 10px;display:flex;align-items:center;gap:6px}
 header h1{font-size:26px;line-height:1.1;margin:0 0 0 4px;font-weight:800;flex:1;letter-spacing:-.02em}
 #back{width:44px;padding:0;font-size:24px;background:none}
+#dateIn{position:absolute;right:14px;bottom:6px;width:1px;height:1px;min-height:0;padding:0;border:0;opacity:0;pointer-events:none}
 main{padding:0 14px calc(96px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:0 0 12px}
 .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -160,7 +161,7 @@ dialog form{padding:18px 16px calc(18px + env(safe-area-inset-bottom));overflow:
 </style>
 </head>
 <body>
-<header><button id="back" aria-label="홈으로" hidden>‹</button><h1 id="ttl">나의 기록</h1><button class="ghost" id="hdrBtn" hidden></button><input type="date" id="dateIn" hidden></header>
+<header><button id="back" aria-label="홈으로" hidden>‹</button><h1 id="ttl">나의 기록</h1><button class="ghost" id="hdrBtn" hidden></button><input type="date" id="dateIn" tabindex="-1" aria-hidden="true"></header>
 <main>
   <section id="v-home"></section>
   <section id="v-backup" hidden></section>
@@ -421,9 +422,9 @@ function rWLog(){
     </div></div>`}).join('')}
   ${!list.length?`<div class="empty">운동을 마치면 부위, 기구, 무게와 횟수를 남겨 보세요.<br>지난 기록이 있으면 함께 보여 드려요.${isT?'<br>첫 기록을 저장한 때부터 운동 시간을 재요.':''}</div>`:''}`;
 }
-$('#hdrBtn').onclick=()=>{const i=$('#dateIn');i.value=view==='t-list'?tDay:day;i.hidden=false;try{i.showPicker()}catch(e){i.focus()}};
-$('#dateIn').onchange=ev=>{if(ev.target.value){if(view==='t-list')tDay=ev.target.value;else{day=ev.target.value;calM=parse(day)}}ev.target.hidden=true;render()};
-$('#dateIn').onblur=ev=>{ev.target.hidden=true};
+$('#hdrBtn').onclick=()=>{const i=$('#dateIn');i.value=view==='t-list'?tDay:day;try{i.showPicker()}catch(e){i.focus()}};
+$('#dateIn').onchange=ev=>{if(ev.target.value){if(view==='t-list')tDay=ev.target.value;else{day=ev.target.value;calM=parse(day)}}ev.target.blur();render()};
+
 $('#v-w-log').addEventListener('click',ev=>{if(ev.target.id==='wAdd')return wOpen();const c=ev.target.closest('.entry');if(c)wOpen(c.dataset.id)});
 $('#v-w-log').addEventListener('click',ev=>{
   const id=ev.target.id;if(!id||!id.startsWith('ts'))return;
