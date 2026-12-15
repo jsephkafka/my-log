@@ -141,6 +141,10 @@ dialog form{padding:18px 16px calc(18px + env(safe-area-inset-bottom));overflow:
 .toast button{min-height:32px;background:none;color:#ff8a80;padding:0 4px}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* 할 일(별도 앱) 화면 */
+#todoFrame{position:fixed;left:0;right:0;top:env(safe-area-inset-top);bottom:env(safe-area-inset-bottom);width:100%;height:calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom));border:0;z-index:50;background:#faf9f8}
+html.todo-open,html.todo-open body{overflow:hidden;background:#faf9f8}
 </style>
 </head>
 <body>
@@ -266,6 +270,7 @@ function render(){
   const nav=$('#nav');
   if(tp&&TOPICS[tp].tabs.length>1){nav.hidden=false;nav.innerHTML=TOPICS[tp].tabs.map(([v,l,ic])=>`<button data-v="${v}" ${v===view?'aria-current="page"':''}>${ICON[ic]}${l}</button>`).join('')}
   else nav.hidden=true;
+  showTodoFrame(view==='t-list');
   ({home:rHome,backup:rBackup,'w-log':rWLog,'w-cal':rWCal,'w-grow':rWGrow,'b-list':rBList,'b-stats':rBStats,'t-list':rTList})[view]();
 }
 const go=v=>{view=v;tEditOpen=false;const h='#'+v;if(location.hash!==h){v==='home'?history.replaceState(null,'',location.pathname):history.pushState(null,'',h)}render();scrollTo(0,0)};
@@ -280,8 +285,9 @@ function rHome(){
   const wDays=new Set(S.workout.entries.filter(e=>e.date.startsWith(mk)).map(e=>e.date)).size;
   const reading=S.book.books.filter(b=>b.status==='reading').length;
   const yDone=S.book.books.filter(b=>b.status==='done'&&(b.end||'').startsWith(today().slice(0,4))).length;
-  const open=S.todo.items.filter(t=>!t.done);
-  const dueToday=open.filter(t=>t.due&&t.due<=today()).length;
+  const ts=todoSummary(),oldOpen=S.todo.items.filter(t=>!t.done);
+  const open={length:ts?ts.open:oldOpen.length};
+  const dueToday=ts?ts.dueToday:oldOpen.filter(t=>t.due&&t.due<=today()).length;
   const lastW=[...S.workout.entries].sort((a,b)=>a.date<b.date?1:-1)[0];
   const card=(id,sub,num,numLbl)=>`<button class="topic" data-go="${id}"><span class="ic" style="background:${TOPICS[id].color}">${ICON[id]}</span><span class="sp"><b>${TOPICS[id].name}</b><span class="mute">${sub}</span></span><span class="big">${num}<small>${numLbl}</small></span></button>`;
   $('#v-home').innerHTML=
@@ -299,7 +305,8 @@ function rBackup(){
   const w=S.workout.entries.length,b=S.book.books.length,t=S.todo.items.length;
   $('#v-backup').innerHTML=`
   <div class="card"><h3>기록은 이 휴대폰 안에 저장돼요</h3>
-  <p class="mute">운동 ${w}개 · 책 ${b}권 · 할 일 ${t}개가 저장되어 있어요. 휴대폰을 바꾸거나 브라우저 데이터를 지우면 사라지니, 가끔 백업 파일을 받아 두세요.</p>
+  <p class="mute">운동 ${w}개 · 책 ${b}권이 저장되어 있어요. 휴대폰을 바꾸거나 브라우저 데이터를 지우면 사라지니, 가끔 백업 파일을 받아 두세요.</p>
+  <p class="mute">할 일은 로그인하면 PC 앱과 함께 계정에 저장돼요. (예전 할 일 ${t}개도 백업 파일에 같이 들어가요)</p>
   <div class="row"><button class="pri" id="exp">백업 파일 받기</button><button id="cpy">백업 내용 복사</button></div></div>
   <div class="card"><h3>백업 불러오기</h3><p class="mute">받아 둔 백업 파일(.json)을 고르면 지금 기록에 합쳐요. 같은 기록은 중복되지 않아요.</p>
   <input type="file" id="imp" accept=".json,application/json"></div>
@@ -648,7 +655,27 @@ function rBStats(){
 const T=()=>S.todo.items;
 let tFilter='open',tEdit=null;
 const dueLbl=d=>{if(!d)return'';const t=today();if(d<t)return`<span class="due late">${esc(short(d))} 지남</span>`;if(d===t)return'<span class="due" style="color:var(--acc);font-weight:600">오늘</span>';const n=Math.round((parse(d)-parse(t))/864e5);return`<span class="due">${n===1?'내일':esc(short(d))+' ('+WD[parse(d).getDay()]+')'}</span>`};
-function rTList(){
+/* 할 일은 PC 앱과 동기화되는 별도 앱(../todo-app/)을 이 화면 안에 띄워서 씀.
+   같은 주소(jsephkafka.github.io)라 로그인·저장 데이터를 함께 쓰고, 예전 할 일은 그 앱이 처음 열릴 때 한 번 가져감 */
+const TODO_URL='../todo-app/';
+let todoFrame=null;
+function ensureTodoFrame(){
+  if(todoFrame)return todoFrame;
+  todoFrame=document.createElement('iframe');
+  todoFrame.id='todoFrame';todoFrame.title='할 일';todoFrame.src=TODO_URL;todoFrame.hidden=true;
+  todoFrame.setAttribute('allow','notifications');
+  document.body.appendChild(todoFrame);
+  return todoFrame;
+}
+function showTodoFrame(on){if(on||todoFrame){ensureTodoFrame().hidden=!on;document.documentElement.classList.toggle('todo-open',on)}}
+function todoSummary(){try{return JSON.parse(localStorage.getItem('todo.summary')||'null')}catch(e){return null}}
+window.addEventListener('message',ev=>{
+  if(ev.origin!==location.origin||!ev.data)return;
+  if(ev.data.type==='mylog-home'){if(view==='t-list')go('home')}
+  else if(ev.data.type==='todo-summary'&&view==='home')rHome();
+});
+function rTList(){$('#ttl').textContent='할 일'}
+function rTListOld(){
   $('#ttl').textContent='할 일';
   const t=today(),open=T().filter(x=>!x.done),done=T().filter(x=>x.done).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
   const row=x=>`<div class="todo ${x.done?'done':''}" data-id="${esc(x.id)}"><button class="ck" role="checkbox" aria-checked="${!!x.done}" aria-label="${esc(x.text)} 완료"><span>${x.done?'✓':''}</span></button><div class="tx" tabindex="0" role="button"><b>${esc(x.text)}</b>${dueLbl(x.done?'':x.due)}${x.memo?` <span class="due">· ${esc(x.memo.split('\n')[0])}</span>`:''}</div></div>`;
@@ -691,6 +718,7 @@ let lastToday=today();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&today()!==lastToday){if(day===lastToday)day=today();lastToday=today();render()}});
 const h0=location.hash.slice(1);if(ROUTES.includes(h0))view=h0;
 render();
+setTimeout(ensureTodoFrame,1200); // 할 일 앱을 미리 불러와 홈 카드 숫자를 최신으로
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
