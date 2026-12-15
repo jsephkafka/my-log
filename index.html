@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>나의 기록</title>
-<meta name="description" content="운동, 독서, 할 일을 주제별로 기록하는 개인 기록 앱">
+<meta name="description" content="운동, 독서, TodoList를 주제별로 기록하는 개인 기록 앱">
 <meta name="theme-color" content="#16181d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -127,7 +127,23 @@ th{color:var(--mute);font-weight:600;font-size:13px}
 .todo.done .tx b{text-decoration:line-through;color:var(--mute);font-weight:500}
 .todo .tx b{font-weight:600;display:block;overflow-wrap:anywhere}
 .due{font-size:13px;color:var(--mute)}.due.late{color:var(--down);font-weight:600}
-.grp{font-size:14px;font-weight:700;color:var(--mute);margin:4px 0 2px}
+.grp{font-size:14px;font-weight:700;color:var(--mute);margin:10px 0 2px;display:flex;align-items:center;gap:6px}
+.tcat{display:inline-block;font-size:12px;font-weight:600;color:var(--c);background:color-mix(in srgb,var(--c) 13%,transparent);border-radius:6px;padding:0 6px;margin-right:2px}
+.due .late{color:var(--down);font-weight:600}
+.streak{font-size:13px;color:var(--mute);font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tmv{min-height:36px;font-size:14px;color:var(--acc)}
+.dnav{width:44px;font-size:26px;padding:0;color:var(--ink)}
+.shopsum{display:flex;align-items:center;gap:12px;width:100%;font-weight:400;text-align:left;min-height:0}
+.shopsum>svg{width:26px;height:26px;color:var(--acc);flex:none}
+.shopsum b{display:block;font-size:17px}
+.shopsum .big{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}
+.rtrow{display:grid;grid-template-columns:minmax(0,1fr) 92px auto;gap:6px;margin-bottom:6px}
+.w7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;height:110px;margin-top:10px;align-items:end}
+.w7 div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:4px;font-size:12px;color:var(--mute)}
+.w7 i{display:block;width:100%;background:var(--acc);border-radius:6px 6px 2px 2px}
+.strip{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;margin-top:10px}
+.strip i{aspect-ratio:1;border-radius:5px;background:var(--line)}
+.strip i.on{background:var(--c)}
 
 nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding-bottom:env(safe-area-inset-bottom)}
 nav button{background:none;border-radius:0;min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;color:var(--mute);font-weight:600}
@@ -154,6 +170,8 @@ dialog form{padding:18px 16px calc(18px + env(safe-area-inset-bottom));overflow:
   <section id="v-b-list" hidden></section>
   <section id="v-b-stats" hidden></section>
   <section id="v-t-list" hidden></section>
+  <section id="v-t-shop" hidden></section>
+  <section id="v-t-stats" hidden></section>
 </main>
 <nav id="nav" hidden></nav>
 
@@ -200,11 +218,21 @@ dialog form{padding:18px 16px calc(18px + env(safe-area-inset-bottom));overflow:
   <div class="row" style="margin-top:10px"><button type="button" id="rEdit">책 정보 수정</button></div>
 </form></dialog>
 
+<!-- 매일 루틴 편집 -->
+<dialog id="rtDlg"><form id="rtFrm" method="dialog">
+  <div class="row"><h2 class="sp" style="margin:0">매일 루틴</h2><button type="button" class="ghost" data-close>닫기</button></div>
+  <p class="mute" style="margin:6px 0 10px">매일 체크할 습관이에요. 지운 루틴의 지난 기록은 그대로 남아요.</p>
+  <div id="rtList"></div>
+  <button type="button" id="rtAdd" style="width:100%;margin-top:8px">+ 루틴 추가</button>
+  <div class="row" style="margin-top:16px"><span class="sp"></span><button class="pri" type="submit" style="min-width:120px">저장</button></div>
+</form></dialog>
+
 <!-- 할 일 수정 -->
 <dialog id="tDlg"><form id="tFrm" method="dialog">
   <div class="row"><h2 class="sp" style="margin:0">할 일 수정</h2><button type="button" class="ghost" data-close>닫기</button></div>
   <label for="tText">내용</label><input id="tText" autocomplete="off">
-  <label for="tDue">기한</label><input type="date" id="tDue">
+  <label>카테고리</label><div class="chips" id="tCatPick"></div>
+  <label for="tDue">날짜 <span style="font-size:13px">(비우면 '언제든')</span></label><input type="date" id="tDue">
   <label for="tMemo">메모</label><textarea id="tMemo" placeholder="(선택)"></textarea>
   <div class="row" style="margin-top:16px"><button type="button" class="ghost" id="tDel">삭제</button><span class="sp"></span><button class="pri" type="submit" style="min-width:120px">저장</button></div>
 </form></dialog>
@@ -232,6 +260,7 @@ const ICON={
  cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
  grow:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M5 16l5-5 4 3 6-7"/><path d="M15 7h5v5"/></svg>',
  shelf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4v16M9 4v16M14 6l4 14M3 20h18"/></svg>',
+ cart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.6 12.2a1 1 0 0 0 1 .8h9.7a1 1 0 0 0 1-.8L21 7H6"/></svg>',
  save:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>'
 };
 // 저장소: 주제마다 키 하나 (운동은 예전 키 그대로)
@@ -252,9 +281,9 @@ document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('di
 const TOPICS={
  workout:{name:'운동',color:'#e3342f',tabs:[['w-log','기록','workout'],['w-cal','달력','cal'],['w-grow','성장','grow']]},
  book:{name:'독서',color:'#2f55d4',tabs:[['b-list','서재','shelf'],['b-stats','통계','grow']]},
- todo:{name:'할 일',color:'#13915a',tabs:[['t-list','할 일','todo']]}
+ todo:{name:'TodoList',color:'#13915a',tabs:[['t-list','오늘','todo'],['t-shop','장보기','cart'],['t-stats','기록','grow']]}
 };
-const ROUTES=['home','backup','w-log','w-cal','w-grow','b-list','b-stats','t-list'];
+const ROUTES=['home','backup','w-log','w-cal','w-grow','b-list','b-stats','t-list','t-shop','t-stats'];
 const topicOf=v=>v[0]==='w'&&v[1]==='-'?'workout':v[0]==='b'&&v[1]==='-'?'book':v[0]==='t'&&v[1]==='-'?'todo':null;
 let view='home';
 function render(){
@@ -266,7 +295,7 @@ function render(){
   const nav=$('#nav');
   if(tp&&TOPICS[tp].tabs.length>1){nav.hidden=false;nav.innerHTML=TOPICS[tp].tabs.map(([v,l,ic])=>`<button data-v="${v}" ${v===view?'aria-current="page"':''}>${ICON[ic]}${l}</button>`).join('')}
   else nav.hidden=true;
-  ({home:rHome,backup:rBackup,'w-log':rWLog,'w-cal':rWCal,'w-grow':rWGrow,'b-list':rBList,'b-stats':rBStats,'t-list':rTList})[view]();
+  ({home:rHome,backup:rBackup,'w-log':rWLog,'w-cal':rWCal,'w-grow':rWGrow,'b-list':rBList,'b-stats':rBStats,'t-list':rTList,'t-shop':rTShop,'t-stats':rTStats})[view]();
 }
 const go=v=>{view=v;tEditOpen=false;const h='#'+v;if(location.hash!==h){v==='home'?history.replaceState(null,'',location.pathname):history.pushState(null,'',h)}render();scrollTo(0,0)};
 window.addEventListener('popstate',()=>{const h=location.hash.slice(1);view=ROUTES.includes(h)?h:'home';render()});
@@ -280,14 +309,13 @@ function rHome(){
   const wDays=new Set(S.workout.entries.filter(e=>e.date.startsWith(mk)).map(e=>e.date)).size;
   const reading=S.book.books.filter(b=>b.status==='reading').length;
   const yDone=S.book.books.filter(b=>b.status==='done'&&(b.end||'').startsWith(today().slice(0,4))).length;
-  const open=S.todo.items.filter(t=>!t.done);
-  const dueToday=open.filter(t=>t.due&&t.due<=today()).length;
+  const tsm=tSummary(today()),shopN=S.todo.shop.filter(x=>!x.done).length;
   const lastW=[...S.workout.entries].sort((a,b)=>a.date<b.date?1:-1)[0];
   const card=(id,sub,num,numLbl)=>`<button class="topic" data-go="${id}"><span class="ic" style="background:${TOPICS[id].color}">${ICON[id]}</span><span class="sp"><b>${TOPICS[id].name}</b><span class="mute">${sub}</span></span><span class="big">${num}<small>${numLbl}</small></span></button>`;
   $('#v-home').innerHTML=
    card('workout',lastW?'마지막 운동 '+esc(short(lastW.date))+' · '+esc(lastW.part):'첫 운동을 기록해 보세요',wDays,'이번 달 운동일')+
    card('book',reading?`읽는 중 ${reading}권`:'읽고 있는 책을 추가해 보세요',yDone,'올해 완독')+
-   card('todo',dueToday?`오늘까지 ${dueToday}개`:open.length?'오늘 마감은 없어요':'할 일을 적어 보세요',open.length,'남은 할 일')+
+   card('todo',`루틴 ${tsm.rd}/${tsm.rs}`+(tsm.tLeft+tsm.od?` · 할 일 ${tsm.tLeft+tsm.od}개`:'')+(shopN?` · 살 것 ${shopN}`:''),tsm.left,'오늘 남은 일')+
    `<button class="topic soon" disabled aria-disabled="true"><span class="ic" style="background:var(--line);color:var(--mute)">+</span><span class="sp"><b style="font-size:17px">새 주제</b><span class="mute">필요한 기록 주제가 생기면 여기에 추가돼요</span></span></button>
    <button class="topic" data-go="backup" style="padding:14px 18px"><span class="sp"><b style="font-size:16px">백업 · 홈 화면에 추가</b><span class="mute">모든 기록을 파일로 저장하고 불러와요</span></span>${ICON.save.replace('<svg','<svg width="24" height="24"')}</button>`;
 }
@@ -296,10 +324,10 @@ $('#v-home').onclick=ev=>{const b=ev.target.closest('[data-go]');if(!b)return;co
 /* ================= 백업 ================= */
 function rBackup(){
   $('#ttl').textContent='백업';
-  const w=S.workout.entries.length,b=S.book.books.length,t=S.todo.items.length;
+  const w=S.workout.entries.length,b=S.book.books.length,t=S.todo.items.length+S.todo.shop.length;
   $('#v-backup').innerHTML=`
   <div class="card"><h3>기록은 이 휴대폰 안에 저장돼요</h3>
-  <p class="mute">운동 ${w}개 · 책 ${b}권 · 할 일 ${t}개가 저장되어 있어요. 휴대폰을 바꾸거나 브라우저 데이터를 지우면 사라지니, 가끔 백업 파일을 받아 두세요.</p>
+  <p class="mute">운동 ${w}개 · 책 ${b}권 · TodoList ${t}개가 저장되어 있어요. 휴대폰을 바꾸거나 브라우저 데이터를 지우면 사라지니, 가끔 백업 파일을 받아 두세요.</p>
   <div class="row"><button class="pri" id="exp">백업 파일 받기</button><button id="cpy">백업 내용 복사</button></div></div>
   <div class="card"><h3>백업 불러오기</h3><p class="mute">받아 둔 백업 파일(.json)을 고르면 지금 기록에 합쳐요. 같은 기록은 중복되지 않아요.</p>
   <input type="file" id="imp" accept=".json,application/json"></div>
@@ -320,6 +348,9 @@ $('#v-backup').addEventListener('change',async ev=>{
     const sIn=j.workout&&j.workout.sessions;if(sIn&&typeof sIn==='object')Object.keys(sIn).forEach(d=>{if(!S.workout.sessions[d]&&sIn[d]&&typeof sIn[d]==='object')S.workout.sessions[d]=sIn[d]});
     merge(S.book.books,j.book&&j.book.books,b=>b.title);
     merge(S.todo.items,j.todo&&j.todo.items,t=>t.text);
+    merge(S.todo.shop,j.todo&&j.todo.shop,t=>t.text);
+    merge(S.todo.routines,j.todo&&j.todo.routines,r=>r.name);
+    const cIn=j.todo&&j.todo.checks;if(cIn&&typeof cIn==='object')Object.keys(cIn).forEach(d=>{if(cIn[d]&&typeof cIn[d]==='object')S.todo.checks[d]=Object.assign({},cIn[d],S.todo.checks[d]||{})});
     ['workout','book','todo'].forEach(save);render();toast(k+'개 기록을 불러왔어요')}catch(e){toast('백업 파일을 읽지 못했어요')}
 });
 
@@ -390,8 +421,8 @@ function rWLog(){
     </div></div>`}).join('')}
   ${!list.length?`<div class="empty">운동을 마치면 부위, 기구, 무게와 횟수를 남겨 보세요.<br>지난 기록이 있으면 함께 보여 드려요.${isT?'<br>첫 기록을 저장한 때부터 운동 시간을 재요.':''}</div>`:''}`;
 }
-$('#hdrBtn').onclick=()=>{const i=$('#dateIn');i.value=day;i.hidden=false;try{i.showPicker()}catch(e){i.focus()}};
-$('#dateIn').onchange=ev=>{if(ev.target.value){day=ev.target.value;calM=parse(day)}ev.target.hidden=true;render()};
+$('#hdrBtn').onclick=()=>{const i=$('#dateIn');i.value=view==='t-list'?tDay:day;i.hidden=false;try{i.showPicker()}catch(e){i.focus()}};
+$('#dateIn').onchange=ev=>{if(ev.target.value){if(view==='t-list')tDay=ev.target.value;else{day=ev.target.value;calM=parse(day)}}ev.target.hidden=true;render()};
 $('#dateIn').onblur=ev=>{ev.target.hidden=true};
 $('#v-w-log').addEventListener('click',ev=>{if(ev.target.id==='wAdd')return wOpen();const c=ev.target.closest('.entry');if(c)wOpen(c.dataset.id)});
 $('#v-w-log').addEventListener('click',ev=>{
@@ -644,51 +675,169 @@ function rBStats(){
   ${done.map(b=>`<tr><td>${esc(b.title)}</td><td>${esc(short(b.end))}</td><td>${b.start?Math.round((parse(b.end)-parse(b.start))/864e5)+1+'일':'–'}</td><td class="stars">${b.rating?'★'+b.rating:''}</td></tr>`).reverse().join('')}</tbody></table></div>`:'<div class="mute">올해 다 읽은 책이 생기면 여기에 쌓여요.</div>'}</div>`;
 }
 
-/* ================= 할 일 ================= */
-const T=()=>S.todo.items;
-let tFilter='open',tEdit=null;
-const dueLbl=d=>{if(!d)return'';const t=today();if(d<t)return`<span class="due late">${esc(short(d))} 지남</span>`;if(d===t)return'<span class="due" style="color:var(--acc);font-weight:600">오늘</span>';const n=Math.round((parse(d)-parse(t))/864e5);return`<span class="due">${n===1?'내일':esc(short(d))+' ('+WD[parse(d).getDay()]+')'}</span>`};
-function rTList(){
-  $('#ttl').textContent='할 일';
-  const t=today(),open=T().filter(x=>!x.done),done=T().filter(x=>x.done).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
-  const row=x=>`<div class="todo ${x.done?'done':''}" data-id="${esc(x.id)}"><button class="ck" role="checkbox" aria-checked="${!!x.done}" aria-label="${esc(x.text)} 완료"><span>${x.done?'✓':''}</span></button><div class="tx" tabindex="0" role="button"><b>${esc(x.text)}</b>${dueLbl(x.done?'':x.due)}${x.memo?` <span class="due">· ${esc(x.memo.split('\n')[0])}</span>`:''}</div></div>`;
-  const grp=(name,arr)=>arr.length?`<div class="card" style="padding:10px 16px"><div class="grp">${name} ${arr.length}</div>${arr.map(row).join('')}</div>`:'';
-  const sortDue=(a,b)=>(a.due||'').localeCompare(b.due||'')||(a.ts||0)-(b.ts||0);
-  let body='';
-  if(tFilter==='open'){
-    body=grp('기한 지남',open.filter(x=>x.due&&x.due<t).sort(sortDue))+grp('오늘',open.filter(x=>x.due===t))+grp('예정',open.filter(x=>x.due>t).sort(sortDue))+grp('기한 없음',open.filter(x=>!x.due).sort((a,b)=>(a.ts||0)-(b.ts||0)));
-    if(!open.length)body=`<div class="empty">${done.length?'할 일을 모두 끝냈어요!':'해야 할 일을 위에 적어 보세요.'}</div>`;
-  }else{
-    body=done.length?`<div class="card" style="padding:10px 16px">${done.map(row).join('')}</div><button id="tClear" style="width:100%">완료한 항목 모두 지우기</button>`:'<div class="empty">완료한 일이 여기에 모여요.</div>';
-  }
-  $('#v-t-list').innerHTML=`
-  <form class="card" id="tAddF" style="padding:12px"><div class="add"><input id="tNew" placeholder="할 일 추가" autocomplete="off" enterkeyhint="done" aria-label="새 할 일"><button class="pri" type="submit" aria-label="추가">추가</button></div>
-  <div class="chips" style="margin-top:8px" id="tDueQ"><span class="mute" style="align-self:center">기한</span>${[['','없음'],[t,'오늘'],[ymd(new Date(Date.now()+864e5)),'내일']].map(([v,l])=>`<button type="button" class="chip" data-due="${v}" aria-pressed="${v===tNewDue}">${l}</button>`).join('')}<input type="date" id="tNewDate" style="width:auto;min-height:38px;padding:4px 10px" value="${![t,ymd(new Date(Date.now()+864e5)),''].includes(tNewDue)?tNewDue:''}" aria-label="기한 날짜 고르기"></div></form>
-  <div class="seg">${[['open','해야 할 일 '+open.length],['done','완료 '+done.length]].map(([k,l])=>`<button data-tf="${k}" aria-pressed="${k===tFilter}">${l}</button>`).join('')}</div>
-  ${body}`;
+/* ================= TodoList ================= */
+// 데이터는 예전 할 일 키(mylog.todo.v1) 그대로: items(할 일) + routines(매일 루틴) + checks(날짜별 루틴 체크) + shop(장보기)
+const TCATS=[['신앙','#7a4fd6'],['건강','#ef7d22'],['공부','#2f55d4'],['일상','#13915a'],['기타','#6b7079']];
+const tcc=c=>(TCATS.find(x=>x[0]===c)||TCATS[4])[1];
+const tcOrder=c=>{const i=TCATS.findIndex(x=>x[0]===c);return i<0?9:i};
+(function(){
+  const t=S.todo;let ch=false;
+  if(!Array.isArray(t.routines)){ch=true;t.routines=[['성경 읽기','신앙'],['기도','신앙'],['비타민 먹기','건강'],['운동','건강','workout'],['AIBT 1급 공부','공부']].map(([name,cat,link],i)=>({id:'r'+i+uid(),name,cat,link:link||'',on:true}))}
+  if(!t.checks||typeof t.checks!=='object'||Array.isArray(t.checks)){ch=true;t.checks={}}
+  if(!Array.isArray(t.shop)){ch=true;t.shop=[]}
+  t.items.forEach(x=>{if(!x.cat){x.cat='기타';ch=true}if(x.done&&!x.due){x.due=ymd(new Date(x.doneAt||x.ts||Date.now()));ch=true}});
+  if(ch)save('todo');
+})();
+const T=()=>S.todo.items,RT=()=>S.todo.routines.filter(r=>r.on!==false),SH=()=>S.todo.shop;
+let tDay=today(),tCat='일상',tEdit=null,tEditCat='기타',rtDraft=[];
+const dayMove=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d)};
+const wDone=d=>S.workout.entries.some(e=>e.date===d);
+const rChecked=(r,d)=>!!((S.todo.checks[d]||{})[r.id]);
+const rAuto=(r,d)=>r.link==='workout'&&wDone(d)&&!rChecked(r,d);
+const rDone=(r,d)=>rChecked(r,d)||(r.link==='workout'&&wDone(d));
+function streak(r){let d=today(),n=0;if(!rDone(r,d))d=dayMove(d,-1);while(rDone(r,d)&&n<3650){n++;d=dayMove(d,-1)}return n}
+const dayTasks=d=>T().filter(x=>x.due===d||(d===today()&&!x.due));
+const overdue=()=>{const t=today();return T().filter(x=>!x.done&&x.due&&x.due<t)};
+function tSummary(d){
+  const rs=RT(),rd=rs.filter(r=>rDone(r,d)).length,ts=dayTasks(d),tLeft=ts.filter(x=>!x.done).length,od=d===today()?overdue().length:0;
+  return {rs:rs.length,rd,tLeft,od,left:rs.length-rd+tLeft+od,total:rs.length+ts.length+od,done:rd+ts.length-tLeft};
 }
-let tNewDue='';
+const catTag=c=>`<span class="tcat" style="--c:${tcc(c)}">${esc(c)}</span>`;
+const byCat=(a,b)=>tcOrder(a.cat)-tcOrder(b.cat)||(a.ts||0)-(b.ts||0);
+
+function rTList(){
+  const d=tDay,isT=d===today(),sm=tSummary(d),pct=sm.total?Math.round(sm.done/sm.total*100):0;
+  $('#ttl').textContent='TodoList';
+  const hb=$('#hdrBtn');hb.hidden=false;hb.textContent=isT?'날짜 변경':short(d);
+  // 루틴: 카테고리별로 묶음
+  const rs=RT(),cats=[...new Set(rs.map(r=>r.cat))].sort((a,b)=>tcOrder(a)-tcOrder(b));
+  const rRow=r=>{const on=rDone(r,d),st=streak(r);return `<div class="todo ${on?'done':''}" data-rid="${esc(r.id)}"><button class="ck" role="checkbox" aria-checked="${on}" aria-label="${esc(r.name)} 완료" style="--acc:${tcc(r.cat)}"><span>${on?'✓':''}</span></button><div class="tx"><b>${esc(r.name)}</b>${rAuto(r,d)?'<span class="due">운동 기록이 있어서 자동 완료</span>':''}</div>${isT&&st?`<span class="streak">🔥 ${st}일</span>`:''}</div>`};
+  const routines=rs.length?cats.map(c=>`<div class="grp"><i class="dot" style="background:${tcc(c)}"></i> ${esc(c)}</div>${rs.filter(r=>r.cat===c).map(rRow).join('')}`).join(''):'<div class="empty" style="padding:14px">매일 할 습관을 추가해 보세요</div>';
+  // 할 일
+  const tRow=x=>{const late=!x.done&&x.due&&x.due<today();return `<div class="todo ${x.done?'done':''}" data-id="${esc(x.id)}"><button class="ck" role="checkbox" aria-checked="${!!x.done}" aria-label="${esc(x.text)} 완료" style="--acc:${tcc(x.cat)}"><span>${x.done?'✓':''}</span></button><div class="tx" tabindex="0" role="button"><b>${esc(x.text)}</b><span class="due">${catTag(x.cat)}${late?` <span class="late">${esc(short(x.due))}부터 밀림</span>`:''}${x.memo?' · '+esc(x.memo.split('\n')[0]):''}</span></div>${late?'<button class="ghost tmv" data-today>오늘로</button>':''}</div>`};
+  const ts=T().filter(x=>x.due===d),open=ts.filter(x=>!x.done).sort(byCat),done=ts.filter(x=>x.done).sort((a,b)=>(a.doneAt||0)-(b.doneAt||0));
+  const any=isT?T().filter(x=>!x.due&&!x.done).sort(byCat):[],od=isT?overdue().sort((a,b)=>a.due.localeCompare(b.due)):[];
+  const grp=(name,arr)=>arr.length?`<div class="grp">${name} ${arr.length}</div>${arr.map(tRow).join('')}`:'';
+  let tasks=grp('밀린 일',od)+(od.length||any.length?grp(isT?'오늘':'이날',open):open.map(tRow).join(''))+grp('언제든',any)+grp('완료',done);
+  if(!od.length&&!open.length&&!any.length&&!done.length)tasks=`<div class="empty" style="padding:14px">${isT?'오늘 할 일을 적어 보세요':'이날 적은 할 일이 없어요'}</div>`;
+  const shop=SH().filter(x=>!x.done);
+  $('#v-t-list').innerHTML=`
+  <div class="card">
+    <div class="row" style="flex-wrap:nowrap"><button class="ghost dnav" id="tPrev" aria-label="전날">‹</button><h3 class="sp" style="text-align:center">${esc(nice(d))}${isT?' · 오늘':''}</h3><button class="ghost dnav" id="tNext" aria-label="다음 날">›</button></div>
+    <div class="row" style="margin-top:10px;flex-wrap:nowrap"><div class="bar sp"><i style="width:${pct}%"></i></div><b class="mute" style="font-variant-numeric:tabular-nums;font-size:15px">${sm.done}/${sm.total} 완료</b></div>
+    ${!isT?'<button id="tToday" style="width:100%;margin-top:12px">오늘로 돌아가기</button>':''}
+  </div>
+  <div class="card">
+    <div class="row"><h3 class="sp">매일 루틴</h3><span class="mute">${sm.rd}/${sm.rs}</span><button class="ghost" id="rtOpen">편집</button></div>
+    ${routines}
+  </div>
+  <div class="card">
+    <h3 style="margin-bottom:10px">할 일</h3>
+    <form id="tAddF"><div class="add"><input id="tNew" placeholder="${isT?'오늘':'이날'} 할 일 추가" autocomplete="off" enterkeyhint="done" aria-label="새 할 일"><button class="pri" type="submit">추가</button></div>
+    <div class="chips" style="margin-top:8px">${TCATS.map(([c,col])=>`<button type="button" class="chip" data-tcat="${c}" aria-pressed="${c===tCat}"><i class="dot" style="background:${col}"></i>${c}</button>`).join('')}</div></form>
+    <div style="margin-top:6px">${tasks}</div>
+  </div>
+  <button class="card shopsum" id="goShop">${ICON.cart}<span class="sp" style="text-align:left"><b>장보기</b><span class="mute">${shop.length?esc(shop.slice(0,4).map(x=>x.text).join(', '))+(shop.length>4?` 외 ${shop.length-4}개`:''):'살 것이 생기면 적어 두세요'}</span></span><span class="big">${shop.length}</span></button>`;
+}
 $('#v-t-list').addEventListener('submit',ev=>{
   if(ev.target.id!=='tAddF')return;ev.preventDefault();const v=$('#tNew').value.trim();if(!v)return;
-  T().push({id:uid(),text:v,due:tNewDue,done:false,ts:Date.now(),memo:''});save('todo');tFilter='open';render();$('#tNew').focus();
+  T().push({id:uid(),text:v,due:tDay,done:false,ts:Date.now(),memo:'',cat:tCat});save('todo');render();$('#tNew').focus();
 });
-$('#v-t-list').addEventListener('change',ev=>{if(ev.target.id==='tNewDate'){const keep=$('#tNew').value;tNewDue=ev.target.value;render();$('#tNew').value=keep}});
 $('#v-t-list').addEventListener('click',ev=>{
-  const q=ev.target.closest('[data-due]');if(q){const keep=$('#tNew').value;tNewDue=q.dataset.due;render();$('#tNew').value=keep;return}
-  const f=ev.target.closest('[data-tf]');if(f){tFilter=f.dataset.tf;return render()}
-  if(ev.target.id==='tClear'){const gone=T().filter(x=>x.done);S.todo.items=T().filter(x=>!x.done);save('todo');render();return toast(gone.length+'개 지움',()=>{S.todo.items=T().concat(gone);save('todo');render()})}
-  const r=ev.target.closest('.todo');if(!r)return;const x=T().find(y=>y.id===r.dataset.id);
-  if(ev.target.closest('.ck')){x.done=!x.done;x.doneAt=x.done?Date.now():0;save('todo');render();if(x.done)toast('완료!',()=>{x.done=false;x.doneAt=0;save('todo');render()});return}
-  if(ev.target.closest('.tx'))tOpen(x.id);
+  const tg=ev.target,id=tg.id||(tg.closest('button')||{}).id;
+  if(id==='tPrev'||id==='tNext'){tDay=dayMove(tDay,id==='tPrev'?-1:1);return render()}
+  if(id==='tToday'){tDay=today();return render()}
+  if(id==='rtOpen')return rtOpen();
+  if(id==='goShop')return go('t-shop');
+  const c=tg.closest('[data-tcat]');if(c){const keep=$('#tNew').value;tCat=c.dataset.tcat;render();$('#tNew').value=keep;$('#tNew').focus();return}
+  const rr=tg.closest('[data-rid]');
+  if(rr&&tg.closest('.ck,.tx')){
+    const r=S.todo.routines.find(x=>x.id===rr.dataset.rid);if(!r)return;
+    if(rAuto(r,tDay))return toast('운동 기록이 있는 날은 자동으로 완료돼요');
+    const m=S.todo.checks[tDay]||(S.todo.checks[tDay]={});
+    if(m[r.id])delete m[r.id];else m[r.id]=Date.now();
+    if(!Object.keys(m).length)delete S.todo.checks[tDay];
+    save('todo');render();return;
+  }
+  const r=tg.closest('[data-id]');if(!r)return;const x=T().find(y=>y.id===r.dataset.id);if(!x)return;
+  if(tg.closest('[data-today]')){x.due=today();save('todo');render();return toast('오늘 할 일로 옮겼어요')}
+  if(tg.closest('.ck')){x.done=!x.done;x.doneAt=x.done?Date.now():0;if(x.done&&!x.due)x.due=today();save('todo');render();if(x.done)toast('완료!',()=>{x.done=false;x.doneAt=0;save('todo');render()});return}
+  if(tg.closest('.tx'))tOpen(x.id);
 });
-$('#v-t-list').addEventListener('keydown',ev=>{const r=ev.target.closest('.tx');if(r&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();tOpen(r.closest('.todo').dataset.id)}});
-function tOpen(id){tEdit=id;const x=T().find(y=>y.id===id);$('#tText').value=x.text;$('#tDue').value=x.due||'';$('#tMemo').value=x.memo||'';$('#tDlg').showModal()}
-$('#tFrm').onsubmit=ev=>{ev.preventDefault();const x=T().find(y=>y.id===tEdit);const v=$('#tText').value.trim();if(!v)return toast('내용을 입력해 주세요');Object.assign(x,{text:v,due:$('#tDue').value,memo:$('#tMemo').value.trim()});save('todo');$('#tDlg').close();render()};
+$('#v-t-list').addEventListener('keydown',ev=>{const r=ev.target.closest('.tx');if(r&&r.closest('[data-id]')&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();tOpen(r.closest('[data-id]').dataset.id)}});
+
+// 할 일 수정
+function tOpen(id){
+  tEdit=id;const x=T().find(y=>y.id===id);tEditCat=x.cat||'기타';
+  $('#tText').value=x.text;$('#tDue').value=x.due||'';$('#tMemo').value=x.memo||'';tCatPick();$('#tDlg').showModal();
+}
+function tCatPick(){$('#tCatPick').innerHTML=TCATS.map(([c,col])=>`<button type="button" class="chip" data-ec="${c}" aria-pressed="${c===tEditCat}"><i class="dot" style="background:${col}"></i>${c}</button>`).join('')}
+$('#tCatPick').onclick=ev=>{const b=ev.target.closest('[data-ec]');if(b){tEditCat=b.dataset.ec;tCatPick()}};
+$('#tFrm').onsubmit=ev=>{ev.preventDefault();const x=T().find(y=>y.id===tEdit);const v=$('#tText').value.trim();if(!v)return toast('내용을 입력해 주세요');Object.assign(x,{text:v,due:$('#tDue').value,memo:$('#tMemo').value.trim(),cat:tEditCat});save('todo');$('#tDlg').close();render()};
 $('#tDel').onclick=()=>{const i=T().findIndex(y=>y.id===tEdit);if(i<0)return;const [g]=T().splice(i,1);save('todo');$('#tDlg').close();render();toast('삭제됨',()=>{T().push(g);save('todo');render()})};
+
+// 루틴 편집
+function rtOpen(){rtDraft=RT().map(r=>({...r}));rtRows();$('#rtDlg').showModal()}
+function rtRows(){
+  $('#rtList').innerHTML=rtDraft.map((r,i)=>`<div class="rtrow" data-i="${i}"><input value="${esc(r.name)}" data-f="name" placeholder="루틴 이름" aria-label="루틴 이름"><select data-f="cat" aria-label="카테고리">${TCATS.map(([c])=>`<option ${c===r.cat?'selected':''}>${c}</option>`).join('')}</select><button type="button" class="ghost" data-rm aria-label="${esc(r.name)} 삭제">삭제</button></div>`).join('')||'<div class="empty" style="padding:12px">루틴이 없어요</div>';
+}
+$('#rtList').addEventListener('input',ev=>{const row=ev.target.closest('[data-i]');if(row)rtDraft[row.dataset.i][ev.target.dataset.f]=ev.target.value});
+$('#rtList').addEventListener('change',ev=>{const row=ev.target.closest('[data-i]');if(row)rtDraft[row.dataset.i][ev.target.dataset.f]=ev.target.value});
+$('#rtList').addEventListener('click',ev=>{if(!ev.target.closest('[data-rm]'))return;rtDraft.splice(+ev.target.closest('[data-i]').dataset.i,1);rtRows()});
+$('#rtAdd').onclick=()=>{rtDraft.push({id:uid(),name:'',cat:'일상',link:'',on:true});rtRows();const ins=$('#rtList').querySelectorAll('input');ins[ins.length-1].focus()};
+$('#rtFrm').onsubmit=ev=>{
+  ev.preventDefault();
+  const keep=rtDraft.filter(r=>r.name.trim()).map(r=>({...r,name:r.name.trim(),on:true}));
+  const ids=new Set(keep.map(r=>r.id));
+  // 지운 루틴은 기록을 남기려고 숨김 처리
+  const hidden=S.todo.routines.filter(r=>!ids.has(r.id)).map(r=>({...r,on:false}));
+  S.todo.routines=keep.concat(hidden);save('todo');$('#rtDlg').close();render();toast('루틴을 저장했어요');
+};
+
+// 장보기
+function rTShop(){
+  $('#ttl').textContent='장보기';
+  const open=SH().filter(x=>!x.done).sort((a,b)=>(a.ts||0)-(b.ts||0)),done=SH().filter(x=>x.done).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
+  const row=x=>`<div class="todo ${x.done?'done':''}" data-sid="${esc(x.id)}"><button class="ck" role="checkbox" aria-checked="${!!x.done}" aria-label="${esc(x.text)} 샀음"><span>${x.done?'✓':''}</span></button><div class="tx"><b>${esc(x.text)}</b></div><button class="ghost" data-sdel aria-label="${esc(x.text)} 지우기">×</button></div>`;
+  $('#v-t-shop').innerHTML=`
+  <form class="card" id="sAddF" style="padding:12px"><div class="add"><input id="sNew" placeholder="살 것 추가 (예: 우유 2개)" autocomplete="off" enterkeyhint="done" aria-label="살 것"><button class="pri" type="submit">추가</button></div></form>
+  ${open.length?`<div class="card" style="padding:10px 16px"><div class="grp">살 것 ${open.length}</div>${open.map(row).join('')}</div>`:`<div class="empty">${done.length?'다 샀어요!':'사야 할 것이 생기면 적어 두세요.<br>장 볼 때 하나씩 체크하면 돼요.'}</div>`}
+  ${done.length?`<div class="card" style="padding:10px 16px"><div class="grp">산 것 ${done.length}</div>${done.map(row).join('')}</div><button id="sClear" style="width:100%">산 것 모두 지우기</button>`:''}`;
+}
+$('#v-t-shop').addEventListener('submit',ev=>{
+  if(ev.target.id!=='sAddF')return;ev.preventDefault();const v=$('#sNew').value.trim();if(!v)return;
+  SH().push({id:uid(),text:v,done:false,ts:Date.now()});save('todo');render();$('#sNew').focus();
+});
+$('#v-t-shop').addEventListener('click',ev=>{
+  if(ev.target.id==='sClear'){const gone=SH().filter(x=>x.done);S.todo.shop=SH().filter(x=>!x.done);save('todo');render();return toast(gone.length+'개 지움',()=>{S.todo.shop=SH().concat(gone);save('todo');render()})}
+  const r=ev.target.closest('[data-sid]');if(!r)return;const i=SH().findIndex(y=>y.id===r.dataset.sid);if(i<0)return;const x=SH()[i];
+  if(ev.target.closest('[data-sdel]')){SH().splice(i,1);save('todo');render();return toast('지움',()=>{SH().push(x);save('todo');render()})}
+  if(ev.target.closest('.ck,.tx')){x.done=!x.done;x.doneAt=x.done?Date.now():0;save('todo');render()}
+});
+
+// 루틴 기록
+function rTStats(){
+  $('#ttl').textContent='루틴 기록';
+  const rs=RT(),t=today(),days=[...Array(14)].map((_,i)=>dayMove(t,i-13));
+  const week=days.slice(7).map(d=>{const n=rs.filter(r=>rDone(r,d)).length;return {d,n,p:rs.length?n/rs.length:0}});
+  const rate=(r,n)=>{let k=0;for(let i=0;i<n;i++)if(rDone(r,dayMove(t,-i)))k++;return Math.round(k/n*100)};
+  const tasksDone=T().filter(x=>x.done&&x.due&&x.due>=days[7]).length;
+  $('#v-t-stats').innerHTML=`
+  <div class="card"><h3>최근 7일</h3>
+    <div class="w7">${week.map(w=>`<div><i style="height:${Math.max(4,Math.round(w.p*100))}%"></i><span>${WD[parse(w.d).getDay()]}</span></div>`).join('')}</div>
+    <div class="stat"><div><b>${week.reduce((a,w)=>a+w.n,0)}</b><small>루틴 체크</small></div><div><b>${week.filter(w=>rs.length&&w.n===rs.length).length}일</b><small>루틴 모두 완료</small></div><div><b>${tasksDone}</b><small>끝낸 할 일</small></div></div>
+  </div>
+  ${rs.map(r=>`<div class="card"><div class="row"><i class="dot" style="background:${tcc(r.cat)}"></i><h3 class="sp">${esc(r.name)}</h3><span class="streak">${(n=>n?`🔥 ${n}일 연속`:"오늘부터 시작")(streak(r))}</span></div>
+    <div class="strip" style="--c:${tcc(r.cat)}">${days.map(d=>`<i class="${rDone(r,d)?'on':''}" title="${esc(nice(d))}"></i>`).join('')}</div>
+    <div class="mute" style="margin-top:6px">최근 2주 · 30일 달성률 ${rate(r,30)}%</div></div>`).join('')}
+  ${!rs.length?'<div class="empty">매일 루틴이 없어요</div>':''}
+  <button id="rtOpen2" style="width:100%">루틴 편집</button>`;
+}
+$('#v-t-stats').addEventListener('click',ev=>{if(ev.target.id==='rtOpen2')rtOpen()});
 
 /* ================= 시작 ================= */
 let lastToday=today();
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&today()!==lastToday){if(day===lastToday)day=today();lastToday=today();render()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&today()!==lastToday){if(day===lastToday)day=today();if(tDay===lastToday)tDay=today();lastToday=today();render()}});
 const h0=location.hash.slice(1);if(ROUTES.includes(h0))view=h0;
 render();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
