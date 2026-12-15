@@ -31,7 +31,9 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Pretendar
 header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(env(safe-area-inset-top) + 12px) 14px 10px;display:flex;align-items:center;gap:6px}
 header h1{font-size:26px;line-height:1.1;margin:0 0 0 4px;font-weight:800;flex:1;letter-spacing:-.02em}
 #back{width:44px;padding:0;font-size:24px;background:none}
-#dateIn{position:absolute;right:14px;bottom:6px;width:1px;height:1px;min-height:0;padding:0;border:0;opacity:0;pointer-events:none}
+#hdrWrap{position:relative;flex:none;display:flex}
+#dateIn{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;padding:0;border:0;opacity:0;font-size:16px;-webkit-appearance:none;appearance:none;cursor:pointer}
+#hdrBtn[hidden]+#dateIn{display:none}
 main{padding:0 14px calc(96px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:0 0 12px}
 .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -161,7 +163,7 @@ dialog form{padding:18px 16px calc(18px + env(safe-area-inset-bottom));overflow:
 </style>
 </head>
 <body>
-<header><button id="back" aria-label="홈으로" hidden>‹</button><h1 id="ttl">나의 기록</h1><button class="ghost" id="hdrBtn" hidden></button><input type="date" id="dateIn" tabindex="-1" aria-hidden="true"></header>
+<header><button id="back" aria-label="홈으로" hidden>‹</button><h1 id="ttl">나의 기록</h1><span id="hdrWrap"><button class="ghost" id="hdrBtn" hidden></button><input type="date" id="dateIn" aria-label="날짜 변경"></span></header>
 <main>
   <section id="v-home"></section>
   <section id="v-backup" hidden></section>
@@ -422,7 +424,9 @@ function rWLog(){
     </div></div>`}).join('')}
   ${!list.length?`<div class="empty">운동을 마치면 부위, 기구, 무게와 횟수를 남겨 보세요.<br>지난 기록이 있으면 함께 보여 드려요.${isT?'<br>첫 기록을 저장한 때부터 운동 시간을 재요.':''}</div>`:''}`;
 }
-$('#hdrBtn').onclick=()=>{const i=$('#dateIn');i.value=view==='t-list'?tDay:day;try{i.showPicker()}catch(e){i.focus()}};
+const syncDateIn=()=>{const i=$('#dateIn');i.value=topicOf(view)==='todo'?tDay:day};
+$('#dateIn').onpointerdown=syncDateIn;
+$('#dateIn').onclick=ev=>{syncDateIn();try{ev.target.showPicker()}catch(e){}};
 $('#dateIn').onchange=ev=>{if(ev.target.value){if(view==='t-list')tDay=ev.target.value;else{day=ev.target.value;calM=parse(day)}}ev.target.blur();render()};
 
 $('#v-w-log').addEventListener('click',ev=>{if(ev.target.id==='wAdd')return wOpen();const c=ev.target.closest('.entry');if(c)wOpen(c.dataset.id)});
@@ -841,7 +845,12 @@ let lastToday=today();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&today()!==lastToday){if(day===lastToday)day=today();if(tDay===lastToday)tDay=today();lastToday=today();render()}});
 const h0=location.hash.slice(1);if(ROUTES.includes(h0))view=h0;
 render();
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
+const APP_VER='2026-12-15c';
+const checkVer=()=>fetch('index.html?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/APP_VER='([^']+)'/);if(m&&m[1]!==APP_VER)location.reload()}).catch(()=>{});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkVer()});
+window.addEventListener('pageshow',ev=>{if(ev.persisted)checkVer()});
+checkVer();
 }
 </script>
 </body>
