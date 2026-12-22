@@ -272,6 +272,7 @@ dialog .card input,dialog .card textarea{background:var(--fill)}
   <input id="wName" list="wNames" placeholder="예: 벤치프레스" autocomplete="off">
   <datalist id="wNames"></datalist>
   <div id="wHint"></div>
+  <div id="wSetBox" hidden><label for="wSet">기구 세팅 메모 <span style="font-size:13px">(이 운동·기구를 고를 때마다 보여요)</span></label><textarea id="wSet" rows="2" placeholder="예: 시트 4번, 등받이 3칸, 손잡이 2번"></textarea></div>
   <div class="row" style="margin-top:14px;margin-bottom:6px"><label class="sp" style="margin:0">세트 (무게 × 횟수)</label><div class="seg unit" id="wUnit" role="group" aria-label="무게 단위"></div></div>
   <div class="sets" id="wSets"></div>
   <div class="mute" id="wUnitNote" hidden style="margin-top:6px">파운드로 입력하면 kg으로 바꿔서 저장해요 (1lb = 0.4536kg)</div>
@@ -357,6 +358,7 @@ const load=(k,def)=>{try{const r=localStorage.getItem(k);const v=r?JSON.parse(r)
 const S={workout:load(KEYS.workout,{entries:[]}),book:load(KEYS.book,{books:[]}),todo:load(KEYS.todo,{items:[]})};
 if(!Array.isArray(S.workout.entries))S.workout={entries:[]};
 if(!S.workout.sessions||typeof S.workout.sessions!=='object'||Array.isArray(S.workout.sessions))S.workout.sessions={};
+if(!S.workout.notes||typeof S.workout.notes!=='object'||Array.isArray(S.workout.notes))S.workout.notes={}; // 운동·기구별 세팅 메모
 if(!Array.isArray(S.book.books))S.book={books:[]};
 if(!Array.isArray(S.todo.items))S.todo={items:[]};
 const save=t=>{try{localStorage.setItem(KEYS[t],JSON.stringify(S[t]))}catch(e){toast('저장하지 못했어요. 백업을 해 두세요.')}};
@@ -445,6 +447,7 @@ $('#v-backup').addEventListener('change',async ev=>{
     const wIn=j.workout?j.workout.entries:j.entries; // 예전 운동 전용 백업도 받기
     merge(S.workout.entries,wIn,e=>e.date&&e.name&&Array.isArray(e.sets));
     const sIn=j.workout&&j.workout.sessions;if(sIn&&typeof sIn==='object')Object.keys(sIn).forEach(d=>{if(!S.workout.sessions[d]&&sIn[d]&&typeof sIn[d]==='object')S.workout.sessions[d]=sIn[d]});
+    const nIn=j.workout&&j.workout.notes;if(nIn&&typeof nIn==='object')Object.keys(nIn).forEach(k=>{if(!S.workout.notes[k]&&typeof nIn[k]==='string')S.workout.notes[k]=nIn[k]});
     merge(S.book.books,j.book&&j.book.books,b=>b.title);
     merge(S.todo.items,j.todo&&j.todo.items,t=>t.text);
     merge(S.todo.shop,j.todo&&j.todo.shop,t=>t.text);
@@ -466,7 +469,11 @@ const topReps=e=>Math.max(0,...e.sets.filter(s=>(+s.w||0)===top(e)).map(s=>+s.r|
 const e1rm=e=>Math.max(0,...e.sets.map(s=>(+s.w||0)*(1+(+s.r||0)/30)));
 const byDate=(a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.ts||0)-(b.ts||0);
 const exNames=()=>{const m=new Map();[...W()].sort(byDate).forEach(e=>m.set(e.name,e));return [...m.values()].reverse()};
-const lastOf=(name,before)=>W().filter(e=>e.name===name&&e.date<before).sort(byDate).pop();
+const lastOf=(name,before,eq)=>W().filter(e=>e.name===name&&(eq==null||e.eq===eq)&&e.date<before).sort(byDate).pop();
+// 같은 무게·횟수가 이어지면 묶어서: 60kg × 10회 × 3세트
+const setsSum=e=>{const g=[];e.sets.forEach(s=>{const w=s.w===''||s.w==null?'':fmt(+s.w)+'kg',l=g[g.length-1];if(l&&l.w===w&&l.r===s.r)l.n++;else g.push({w,r:s.r,n:1})});
+  return g.map(x=>`<span>${x.w?esc(x.w)+' × ':''}${esc(x.r)}회 × ${x.n}세트</span>`).join('')};
+const noteKey=(name,eq)=>name+'|'+eq;
 const setsTxt=e=>e.sets.map(s=>`<span>${s.w===''||s.w==null?'':esc(fmt(+s.w))+'kg'+(s.lb!=null&&s.lb!==''?`<small>(${esc(fmt(+s.lb))}lb)</small>`:'')+' × '}${esc(s.r)}회</span>`).join('');
 const LB=0.45359237;
 const lb2kg=v=>Math.round(v*LB*100)/100;
@@ -510,7 +517,7 @@ function rWLog(){
     <div id="wTime">${wTimeHTML()}</div>
     <button class="pri" id="wAdd" style="width:100%;margin-top:14px">+ 운동 추가</button>
   </div>
-  ${list.map(e=>{const prev=lastOf(e.name,e.date);const d=prev?top(e)-top(prev):null;return `
+  ${list.map(e=>{const prev=lastOf(e.name,e.date,e.eq);const d=prev?top(e)-top(prev):null;return `
   <div class="card entry" data-id="${esc(e.id)}" role="button" tabindex="0" aria-label="${esc(e.name)} 수정">
     <div class="plate" style="background:${pc(e.part)}">${esc(e.part.slice(0,2))}</div>
     <div class="sp">
@@ -560,8 +567,23 @@ const wBefore=()=>wEdit?W().find(e=>e.id===wEdit).date:'9999';
 // 저장된 기록(kg 기준)을 입력 칸 값으로: 파운드로 적은 기록은 적은 파운드 그대로 보여 줌
 const formSets=e=>e.sets.map(s=>e.u==='lb'?{w:s.lb!=null&&s.lb!==''?s.lb:(s.w===''||s.w==null?'':kg2lb(+s.w)),r:s.r}:{w:s.w,r:s.r});
 function wHint(){
-  const name=$('#wName').value.trim();const p=name&&lastOf(name,wBefore());
-  $('#wHint').innerHTML=p?`<div class="hint"><b>지난 기록</b> ${esc(nice(p.date))} · ${esc(p.eq)}<div class="setline">${setsTxt(p)}</div><button type="button" id="wCopy" style="margin-top:6px;min-height:36px">이 세트 그대로 불러오기</button></div>`:'';
+  const name=$('#wName').value.trim();
+  const p=name&&lastOf(name,wBefore(),fEq),o=name&&!p&&lastOf(name,wBefore());
+  $('#wHint').innerHTML=p?`<div class="hint"><b>직전 기록</b> · ${esc(fEq)} · ${esc(nice(p.date))}<div class="setline">${setsSum(p)}</div></div>`
+    :o?`<div class="hint"><b>${esc(fEq)}</b>(으)로는 첫 기록이에요<div class="mute" style="margin-top:4px">${esc(o.eq)} 직전 기록 · ${esc(nice(o.date))}</div><div class="setline">${setsSum(o)}</div></div>`:'';
+  wNote();
+}
+// 세팅 메모: 운동 이름 + 기구마다 하나
+let wNoteK='';
+function wNote(){
+  const name=$('#wName').value.trim();$('#wSetBox').hidden=!name;
+  const k=name?noteKey(name,fEq):'';if(k===wNoteK)return;
+  wNoteK=k;$('#wSet').value=k?S.workout.notes[k]||'':'';
+}
+function wNoteSave(){
+  if(!wNoteK)return;const v=$('#wSet').value.trim();
+  if(v===(S.workout.notes[wNoteK]||''))return;
+  if(v)S.workout.notes[wNoteK]=v;else delete S.workout.notes[wNoteK];save('workout');
 }
 function wOpen(id){
   wEdit=id||null;const e=id&&W().find(x=>x.id===id);const last=exNames()[0];
@@ -571,16 +593,18 @@ function wOpen(id){
   $('#wName').value=e?e.name:'';$('#wMemo').value=e?e.memo||'':'';
   $('#wTitle').textContent=e?'운동 수정':'운동 추가';$('#wDel').hidden=!e;
   $('#wNames').innerHTML=[...new Set([...exNames().map(x=>x.name),...PRESET])].map(n=>`<option value="${esc(n)}">`).join('');
-  wChips();wSets();wHint();$('#wDlg').showModal();
+  wNoteK='';wChips();wSets();wHint();$('#wDlg').showModal();
 }
 $('#wPart').onclick=ev=>{const b=ev.target.closest('[data-v]');if(b){fPart=b.dataset.v;wChips()}};
-$('#wEq').onclick=ev=>{const b=ev.target.closest('[data-v]');if(b){fEq=b.dataset.v;wChips()}};
+$('#wEq').onclick=ev=>{const b=ev.target.closest('[data-v]');if(b){wNoteSave();fEq=b.dataset.v;wChips();wHint()}};
+$('#wSet').onchange=wNoteSave;
 $('#wSets').oninput=ev=>{const t=ev.target;if(t.dataset.i!=null){fSets[t.dataset.i][t.dataset.k]=t.value.replace(',','.');if(t.dataset.k==='w'){const n=$('#wSets').querySelector(`[data-kg="${t.dataset.i}"]`);if(n)n.textContent=kgNote(fSets[t.dataset.i].w)}}};
 $('#wUnit').onclick=ev=>{const b=ev.target.closest('[data-u]');if(b&&b.dataset.u!==fUnit){fUnit=b.dataset.u;wSets()}};
 $('#wSets').onclick=ev=>{const b=ev.target.closest('[data-del]');if(b){fSets.splice(+b.dataset.del,1);if(!fSets.length)fSets.push({w:'',r:''});wSets()}};
 $('#wAddSet').onclick=()=>{const l=fSets[fSets.length-1]||{w:'',r:''};fSets.push({w:l.w,r:''});wSets();const ins=$('#wSets').querySelectorAll('input');ins[ins.length-1].focus()};
-$('#wName').oninput=()=>{const n=$('#wName').value.trim();const p=exNames().find(x=>x.name===n);if(p&&!wEdit){fPart=p.part;fEq=p.eq;wChips();const u=p.u==='lb'?'lb':'kg';if(u!==fUnit&&fSets.every(s=>s.w===''||s.w==null)){fUnit=u;wSets()}}wHint()};
-$('#wHint').onclick=ev=>{if(ev.target.id==='wCopy'){const p=lastOf($('#wName').value.trim(),wBefore());if(p){fUnit=p.u==='lb'?'lb':'kg';fSets=formSets(p);wSets()}}};
+// 이름을 고르면 부위만 맞춰 주고, 고른 기구는 그대로 둠
+$('#wName').oninput=()=>{const n=$('#wName').value.trim();const p=exNames().find(x=>x.name===n);if(p&&!wEdit){fPart=p.part;wChips();const q=lastOf(n,wBefore(),fEq);const u=q&&q.u==='lb'?'lb':'kg';if(q&&u!==fUnit&&fSets.every(s=>s.w===''||s.w==null)){fUnit=u;wSets()}}wHint()};
+$('#wDlg').addEventListener('close',wNoteSave);
 $('#wFrm').onsubmit=ev=>{
   ev.preventDefault();
   const name=$('#wName').value.trim();
@@ -590,6 +614,7 @@ $('#wFrm').onsubmit=ev=>{
   if(!sets.length)return toast('세트를 하나 이상 입력해 주세요');
   if(sets.some(s=>s.w!==''&&!isFinite(s.w)))return toast('무게는 숫자로 입력해 주세요');
   const memo=$('#wMemo').value.trim();
+  wNoteK=noteKey(name,fEq);wNoteSave();
   if(wEdit){const t=W().find(e=>e.id===wEdit);Object.assign(t,{part:fPart,eq:fEq,name,sets,memo});if(lb)t.u='lb';else delete t.u}
   else{
     if(day===today()&&!(SES()[day]&&SES()[day].start)){const s=sesOf(day);SES()[day]={start:s.start||Date.now(),end:s.end}}
@@ -618,7 +643,7 @@ $('#v-w-cal').addEventListener('click',ev=>{
 function growData(){
   const all=[...W()].sort(byDate);
   const exMap=new Map();
-  all.forEach(e=>{let x=exMap.get(e.name);if(!x){x={name:e.name,part:e.part,days:new Map()};exMap.set(e.name,x)}x.part=e.part;
+  all.forEach(e=>{const key=e.name+'|'+e.eq;let x=exMap.get(key);if(!x){x={name:e.name,eq:e.eq,part:e.part,days:new Map()};exMap.set(key,x)}x.part=e.part;
     const d=x.days.get(e.date);if(d)d.sets=d.sets.concat(e.sets);else x.days.set(e.date,{date:e.date,sets:[...e.sets]})});
   const t=today(),recent=dayMove(t,-29);
   const ex=[...exMap.values()].map(x=>{
@@ -630,7 +655,7 @@ function growData(){
     ds.forEach((d,i)=>{const v=m(d);if(i&&v>best)prs.push(d.date);if(v>best){best=v;bestD=d}});
     const f=ds[0];
     const lbl=d=>!d?'':wt?`${fmt(top(d))}kg×${topReps(d)}`:`${Math.max(0,...d.sets.map(s=>+s.r||0))}회`;
-    return {name:x.name,part:x.part,wt,n:days.length,cmp:ds.length>1,first:f?m(f):0,best,gain:f&&m(f)?(best-m(f))/m(f):0,
+    return {name:x.name,eq:x.eq,part:x.part,wt,n:days.length,cmp:ds.length>1,first:f?m(f):0,best,gain:f&&m(f)?(best-m(f))/m(f):0,
       fL:lbl(f),bL:lbl(bestD),since:f?f.date:'',prs,prRecent:prs.filter(d=>d>=recent).length};
   });
   return {all,ex,t};
@@ -672,13 +697,13 @@ function rWGrow(){
   // 3) 운동별 성장: 처음 → 최고
   const one=ex.filter(x=>!x.cmp);
   const gex=cmpEx.map(x=>{const r=x.best?x.first/x.best*100:100;return `<div class="gex">
-    <div class="row" style="flex-wrap:nowrap"><i class="dot" style="background:${pc(x.part)}"></i><b class="sp">${esc(x.name)}${x.prRecent?'<span class="pr">NEW 신기록</span>':''}</b>${badge(x.gain*100)}</div>
+    <div class="row" style="flex-wrap:nowrap"><i class="dot" style="background:${pc(x.part)}"></i><b class="sp">${esc(x.name)} <span class="mute" style="font-weight:500;font-size:13px">${esc(x.eq)}</span>${x.prRecent?'<span class="pr">NEW 신기록</span>':''}</b>${badge(x.gain*100)}</div>
     <div class="ba">처음 ${esc(x.fL)} → 최고 <b>${esc(x.bL)}</b> · ${x.n}일 기록</div>
     <div class="gbar" aria-hidden="true"><i style="width:${r}%"></i></div></div>`}).join('');
   const growCard=`<div class="card"><div class="row"><h3 class="sp">운동별 성장</h3>${prRecent?`<span class="mute">최근 30일 신기록 ${prRecent}번</span>`:''}</div>
-    <div class="mute" style="font-size:13px;margin:2px 0 4px">회색은 처음, 초록은 늘어난 만큼이에요. 무게 운동은 추정 1RM, 맨몸 운동은 한 세트 최다 횟수로 비교해요.</div>
+    <div class="mute" style="font-size:13px;margin:2px 0 4px">회색은 처음, 초록은 늘어난 만큼이에요. 무게 운동은 추정 1RM, 맨몸 운동은 한 세트 최다 횟수로 비교해요. 같은 운동도 기구가 다르면 따로 비교해요.</div>
     ${gex||'<div class="mute" style="padding:8px 0">같은 운동을 두 번 이상 기록하면 여기에 성장이 보여요.</div>'}
-    ${one.length?`<div class="mute" style="font-size:13px;margin-top:10px">아직 한 번만 한 운동: ${one.map(x=>esc(x.name)).join(', ')}</div>`:''}</div>`;
+    ${one.length?`<div class="mute" style="font-size:13px;margin-top:10px">아직 한 번만 한 운동: ${one.map(x=>esc(x.name)+'('+esc(x.eq)+')').join(', ')}</div>`:''}</div>`;
 
   // 4) 월별 볼륨: 처음 달부터 이번 달까지 (최대 12달)
   const mk=s=>s.slice(0,7),months=[];let c=new Date(parse(first).getFullYear(),parse(first).getMonth(),1);const endM=mk(t);
@@ -1000,7 +1025,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&today()!=
 const h0=location.hash.slice(1);if(ROUTES.includes(h0))view=h0;
 render();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
-const APP_VER='2026-12-17a';
+const APP_VER='2026-12-22a';
 const checkVer=()=>fetch('index.html?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/APP_VER='([^']+)'/);if(m&&m[1]!==APP_VER)location.reload()}).catch(()=>{});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkVer()});
 window.addEventListener('pageshow',ev=>{if(ev.persisted)checkVer()});
